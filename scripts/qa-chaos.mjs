@@ -62,7 +62,12 @@ for (const engine of engines) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: true });
   await context.route('**/*', (route) => route.request().url().startsWith(server.url) ? route.continue() : route.abort());
   let offline = false;
-  await context.route('**/api/**', (route) => (offline ? route.abort('internetdisconnected') : route.fallback()));
+  let preruseneProudy = 0;
+  await context.route('**/api/**', (route) => {
+    if (!offline) return route.fallback();
+    if (new URL(route.request().url()).pathname === '/api/stream') preruseneProudy++;
+    return route.abort('internetdisconnected');
+  });
   const page = await context.newPage();
   const chyby = [];
   const log = [];
@@ -76,7 +81,12 @@ for (const engine of engines) {
     if (offline || /net::|Failed to load resource|ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(t)) return;
     chyby.push(`console.error po kroku ${log.length}: ${t}\n  ${log.slice(-4).join('\n  ')}`);
   });
-  await page.goto(server.url);
+  // Replace the initial blank document rather than adding it to browser history.
+  // Random Back/Forward can still traverse real in-app entries.
+  await Promise.all([
+    page.waitForURL(server.url + '/', { waitUntil: 'load' }),
+    page.evaluate((url) => location.replace(url), server.url),
+  ]);
   await page.waitForTimeout(800);
   let nejvicUzlu = 0, startUzlu = 0, startPamet = 0, nejvicPamet = 0, nejdelsiOdezva = 0;
 
@@ -143,11 +153,19 @@ for (const engine of engines) {
       } else if (!offline) {
         // Výpadek serveru uprostřed práce – aplikace se musí sama vzpamatovat.
         log.push('výpadek serveru');
+        const live = '#conn-pill .dot--live';
+        await page.locator(live).waitFor({ state: 'attached', timeout: 25000 });
+        const predVypadkem = preruseneProudy;
         offline = true;
-        await page.waitForTimeout(400);
-        for (let i = 0; i < 3; i++) await page.locator('button:visible').first().click({ timeout: 500, noWaitAfter: true }).catch(() => {});
-        await page.waitForTimeout(2500);
-        offline = false;
+        try {
+          // Browser routing only blocks new requests. Drop the already-open SSE socket too.
+          server.server.closeAllConnections();
+          await page.locator(live).waitFor({ state: 'detached', timeout: 5000 });
+          await page.waitForTimeout(2500);
+          assert.ok(preruseneProudy > predVypadkem, 'Během výpadku nebyl zablokován nový požadavek na živý proud');
+        } finally {
+          offline = false;
+        }
         log.push('server zpět');
         const zpet = await page.waitForFunction(() => document.querySelector('#conn-pill .dot--live'), null, { timeout: 25000 }).then(() => true).catch(() => false);
         if (!zpet) chyby.push(`Po výpadku se spojení do 25 s neobnovilo (krok ${krok})\n  ${log.slice(-6).join('\n  ')}`);
