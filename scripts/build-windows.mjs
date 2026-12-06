@@ -56,12 +56,25 @@ const webview2 = path.join(balicky, `Microsoft.Web.WebView2.${WEBVIEW2_VERZE}`);
 if (!(await fs.stat(path.join(webview2, 'build', 'native', 'include', 'WebView2.h')).then(() => true, () => false))) {
   console.log(`Stahuji SDK WebView2 ${WEBVIEW2_VERZE}…`);
   await fs.mkdir(balicky, { recursive: true });
-  const nupkg = path.join(balicky, `webview2-${WEBVIEW2_VERZE}.zip`);
+  const staging = await fs.mkdtemp(path.join(balicky, 'webview2-stage-'));
+  const nupkg = path.join(staging, 'webview2.zip');
+  const unpacked = path.join(staging, 'sdk');
   const url = `https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${WEBVIEW2_VERZE}`;
-  run('curl.exe', ['-sSL', '-o', nupkg, url]);
-  runPs(powershell('Expand-Archive -LiteralPath $env:AGENTEEQ_NUPKG -DestinationPath $env:AGENTEEQ_WEBVIEW2 -Force',
-    { AGENTEEQ_NUPKG: nupkg, AGENTEEQ_WEBVIEW2: webview2 }));
-  await fs.rm(nupkg, { force: true });
+  try {
+    run('curl.exe', ['-fsSL', '-o', nupkg, url]);
+    // Windows PowerShell can resolve an older .NET ZIP implementation without the
+    // three-argument overwrite overload. A fresh directory needs no overwrite.
+    runPs(powershell('Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:AGENTEEQ_NUPKG, $env:AGENTEEQ_WEBVIEW2)',
+      { AGENTEEQ_NUPKG: nupkg, AGENTEEQ_WEBVIEW2: unpacked }));
+    for (const relative of ['build/native/include/WebView2.h', 'build/native/x64/WebView2LoaderStatic.lib']) {
+      const file = await fs.stat(path.join(unpacked, relative));
+      if (!file.isFile() || !file.size) throw new Error(`SDK WebView2 je neúplné: ${relative}`);
+    }
+    await fs.rm(webview2, { recursive: true, force: true });
+    await fs.rename(unpacked, webview2);
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true });
+  }
 }
 
 const include = path.join(webview2, 'build', 'native', 'include');
