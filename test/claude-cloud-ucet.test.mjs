@@ -441,14 +441,23 @@ test('bridge relace bez místního přepisu: Remote Control, nikdy „Běží v 
 });
 
 test('relace z účtu Claude má v okně tlačítko na tutéž relaci (claude.ai/code/<id>)', async () => {
-  const server = await startTestServer({}, { claudeCloud: { enabled: true, intervalMs: 60e3,
+  // A connector integration test uses the real clock and filters its rolling window.
+  const now = Date.now();
+  const day = 86400e3;
+  const recent = surova({ worker_status: 'requires_action',
+    created_at: new Date(now - 3600e3).toISOString(), last_event_at: new Date(now - 5e3).toISOString() });
+  const old = surova({ id: 'session_019pjCMAW6NZjG9fzTFPyCe', worker_status: 'requires_action',
+    created_at: new Date(now - 32 * day).toISOString(), last_event_at: new Date(now - 31 * day).toISOString() });
+  assert.equal(relaceZApi(old)?.id, old.id, 'starý zápis má platný tvar');
+  const server = await startTestServer({ AGENTEEQ_WINDOW_DAYS: '30' }, { claudeCloud: { enabled: true, intervalMs: 60e3,
     prihlaseni: async () => ({ accessToken: 'tok', expiresAt: Date.now() + 3600e3 }),
-    fetchImpl: async () => odpoved(200, { data: [surova({ worker_status: 'requires_action' })] }) } });
+    fetchImpl: async () => odpoved(200, { data: [recent, old] }) } });
   try {
     const id = 'claude-desktop-code:session_019pjCMAW6NZjG9fzTfPLyCe';
     await waitFor(() => server.app.store.summary(id), 3000);
     const v = server.app.store.summary(id);
     assert.deepEqual(v.open?.map((t) => t.id), ['app']);
     assert.equal(v.open[0].label, 'Otevřít konverzaci');
+    assert.equal(server.app.store.summary(`claude-desktop-code:${old.id}`), null, 'relace mimo okno se nezobrazuje');
   } finally { await server.close(); }
 });
