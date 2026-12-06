@@ -202,15 +202,19 @@ test('Windows skripty: do -Command se nevkládá žádná cesta', async () => {
       const skript = zbytek.slice(1, i);
       assert.ok(!(q === '`' && skript.includes('${')), `${f}: do skriptu pro PowerShell se nic nevkládá (\${…})`);
       assert.match(zbytek.slice(i + 1), /^\s*[,)]/, `${f}: skript pro PowerShell se neskládá (+)`);
-      volani.push(`${f}: ${skript.split(/\s/)[0]}`);
+      const rozbaleni = skript.includes('::ExtractToDirectory(');
+      if (rozbaleni) {
+        assert.match(skript, /::ExtractToDirectory\(\$env:AGENTEEQ_[A-Z0-9_]+, \$env:AGENTEEQ_[A-Z0-9_]+\)$/, `${f}: rozbalení používá dva argumenty z prostředí`);
+      }
+      volani.push(`${f}: ${rozbaleni ? 'ExtractToDirectory' : skript.split(/\s/)[0]}`);
     }
   }
   // Pojistka, že kontrola opravdu něco prošla: všechna známá místa, kde se PowerShell spouští.
   assert.deepEqual(volani.sort(), [
     'build-windows.mjs: Compress-Archive',
-    'build-windows.mjs: Expand-Archive',
+    'build-windows.mjs: ExtractToDirectory',
     'exe-version.mjs: (Get-Item',
     'qa-native.mjs: Add-Type',
-    'qa-native.mjs: Expand-Archive',
+    'qa-native.mjs: ExtractToDirectory',
   ]);
 });
