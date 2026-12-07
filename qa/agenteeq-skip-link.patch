@@ -1,0 +1,40 @@
+--- a/site/index.html
++++ b/site/index.html
+@@ -57,1 +57,1 @@
+-<main id="obsah">
++<main id="obsah" tabindex="-1">
+--- a/site/en/index.html
++++ b/site/en/index.html
+@@ -57,1 +57,1 @@
+-<main id="obsah">
++<main id="obsah" tabindex="-1">
+--- a/site/instalace/index.html
++++ b/site/instalace/index.html
+@@ -51,1 +51,1 @@
+-<main id="obsah">
++<main id="obsah" tabindex="-1">
+--- a/site/en/install/index.html
++++ b/site/en/install/index.html
+@@ -51,1 +51,1 @@
+-<main id="obsah">
++<main id="obsah" tabindex="-1">
+--- a/site/soukromi/index.html
++++ b/site/soukromi/index.html
+@@ -36,1 +36,1 @@
+-<main id="obsah" class="doc"><div class="wrap">
++<main id="obsah" tabindex="-1" class="doc"><div class="wrap">
+--- a/site/en/privacy/index.html
++++ b/site/en/privacy/index.html
+@@ -36,1 +36,1 @@
+-<main id="obsah" class="doc"><div class="wrap">
++<main id="obsah" tabindex="-1" class="doc"><div class="wrap">
+--- a/site/lp.js
++++ b/site/lp.js
+@@ -368,1 +368,1 @@
+-   if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
++   if(!link||link.matches('.skip')||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+--- a/site/lp.css
++++ b/site/lp.css
+@@ -90,1 +90,1 @@
+-section[id], details[id] { scroll-margin-top: 96px; }\n#obsah { scroll-margin-top: 0; }
++section[id], details[id] { scroll-margin-top: 96px; }\n#obsah { scroll-margin-top: 96px; }
