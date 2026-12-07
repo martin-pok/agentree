@@ -83,7 +83,7 @@ test('shared Playwright installer times out and retries dependency setup and bro
   assert.doesNotMatch(download, /install-deps|dpkg|sudo/);
 });
 
-test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip: process.platform === 'win32' }, () => {
+test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip: process.platform === 'win32' && 'Simulace Ubuntu používá Bash a není součástí ověření nativního Windows' }, () => {
   // Mock all commands that install packages, edit GitHub runner configuration, or wait.
   const preamble = [
     'scenario=$1; unset SECONDS; SECONDS=0; deps=0',
