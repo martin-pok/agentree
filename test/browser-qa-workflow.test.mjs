@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 
 const installer = await fs.readFile(new URL('../scripts/ci-install-playwright-browsers.sh', import.meta.url), 'utf8');
 const workflow = await fs.readFile(new URL('../.github/workflows/test.yml', import.meta.url), 'utf8');
@@ -75,7 +76,64 @@ test('shared Playwright installer times out and retries dependency setup and bro
   for (const phase of [dependencies, download]) {
     assert.match(phase, /else\n +status=\$\?\n +fi\n +if \(\( attempt == 3 \)\); then\n +exit "\$status"/);
   }
-  assert.match(dependencies, /sudo -n timeout -k 10s 2m env DEBIAN_FRONTEND=noninteractive dpkg --configure -a/);
+  assert.match(dependencies, /^  repair_dpkg$/m);
+  assert.match(installer, /sudo -n timeout -k 10s "\$remaining" env LC_ALL=C DEBIAN_FRONTEND=noninteractive dpkg --configure -a/);
+  assert.match(installer, /deadline=\$\(\(SECONDS \+ 120\)\)/);
   assert.match(dependencies, /http:\/\/archive\.ubuntu\.com\/ubuntu\//);
   assert.doesNotMatch(download, /install-deps|dpkg|sudo/);
+});
+
+test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip: process.platform === 'win32' }, () => {
+  // Mock all commands that install packages, edit GitHub runner configuration, or wait.
+  const preamble = [
+    'scenario=$1; unset SECONDS; SECONDS=0; deps=0',
+    'test() { [[ "$*" == "-x ./node_modules/.bin/playwright" ]]; }',
+    'sleep() { SECONDS=$((SECONDS + $1)); printf "sleep:%s\\n" "$1"; }',
+    'timeout() {',
+    '  case "$5" in',
+    '    install-deps) deps=$((deps + 1)); echo deps; if (( deps == 1 )); then return 124; fi ;;',
+    '    install) echo download ;;',
+    '    *) return 99 ;;',
+    '  esac',
+    '}',
+    'sudo() {',
+    '  case "$2" in',
+    '    timeout)',
+    '      printf "repair-budget:%s\\n" "$5"',
+    '      if [[ "$scenario" == broken ]]; then echo "dpkg: error: package configuration failed" >&2; return 2; fi',
+    '      if [[ "$scenario" == timeout ]]; then return 124; fi',
+    '      if [[ "$scenario" == held || "$SECONDS" -lt 5 ]]; then',
+    '        echo "dpkg: error: dpkg frontend lock was locked by another process with pid 2620" >&2; return 2',
+    '      fi ;;',
+    '    tee|sed) echo mirror >&2 ;;',
+    '    *) return 99 ;;',
+    '  esac',
+    '}',
+    'set -- chromium webkit',
+  ].join('\n');
+
+  const simulate = (scenario) => {
+    const run = spawnSync('bash', ['-s', '--', scenario], { input: preamble + '\n' + installer, encoding: 'utf8', timeout: 5000 });
+    assert.ifError(run.error);
+    return run;
+  };
+
+  const actions = (run) => run.stdout.split('\n').filter((line) => !line.startsWith('::warning::')).join('\n');
+  const released = simulate('released');
+  assert.equal(released.status, 0, released.stderr);
+  assert.match(actions(released), /^deps\nsleep:5\nrepair-budget:115\ndeps\ndownload\n$/);
+  assert.match(released.stderr, /repair-budget:120/);
+
+  const held = simulate('held');
+  assert.equal(held.status, 124);
+  assert.deepEqual(actions(held).trim().split('\n'), ['deps', ...Array(24).fill('sleep:5')]);
+  assert.match(held.stderr, /repair-budget:5[\s\S]*still locked after 120 seconds/);
+
+  for (const [scenario, code] of [['broken', 2], ['timeout', 124]]) {
+    const failed = simulate(scenario);
+    assert.equal(failed.status, code, failed.stderr);
+    assert.equal(actions(failed), 'deps\n');
+    assert.equal((failed.stderr.match(/repair-budget:/g) || []).length, 1);
+    assert.doesNotMatch(failed.stderr, /mirror/);
+  }
 });
