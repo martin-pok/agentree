@@ -1,0 +1,13 @@
+diff --git a/original/lp.css b/fixed/lp.css
+index ff431c4..57c79a1 100644
+--- a/original/lp.css
++++ b/fixed/lp.css
+@@ -408,7 +408,7 @@ footer { padding-block: 40px 56px; background: var(--paper-2); border-top: 1px s
+  
+ .odo { display: inline-block; position: relative; clip-path: inset(0 -.2em); }
+ .odo-f { visibility: hidden; }
+-.odo-s { position: absolute; inset: 0 0 auto; text-align: center; }
++.odo-s { position: absolute; inset: 0 0 auto; text-align: center; transform: translateY(calc(-100% + 100% / var(--n))); }
+ .odo-s > span { display: block; }
+ @keyframes odo-roll { from { transform: translateY(0); } to { transform: translateY(calc(-100% + 100% / var(--n))); } }
+ @media (prefers-reduced-motion: reduce) {
