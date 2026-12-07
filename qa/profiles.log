@@ -1,8 +1,0 @@
-menu 320 568 PASS
-320 568 {'doc': 320, 'vw': 320, 'preview': '0.47.6', 'platform': 'mac', 'material': True, 'primary': 'https://github.com/martin-pok/agentree/releases/latest/download/Agenteeq-macOS-arm64.dmg'}
-menu 390 844 PASS
-390 844 {'doc': 390, 'vw': 390, 'preview': '0.47.6', 'platform': 'mac', 'material': True, 'primary': 'https://github.com/martin-pok/agentree/releases/latest/download/Agenteeq-macOS-arm64.dmg'}
-menu 768 1024 PASS
-768 1024 {'doc': 768, 'vw': 768, 'preview': '0.47.6', 'platform': 'mac', 'material': True, 'primary': 'https://github.com/martin-pok/agentree/releases/latest/download/Agenteeq-macOS-arm64.dmg'}
-menu 844 390 PASS
-844 390 {'doc': 844, 'vw': 844, 'preview': '0.47.6', 'platform': 'mac', 'material': True, 'primary': 'https://github.com/martin-pok/agentree/releases/latest/download/Agenteeq-macOS-arm64.dmg'}

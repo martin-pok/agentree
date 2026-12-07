@@ -1,3 +1,2 @@
-Agenteeq, veřejné 83719ab. Přesná CSS z produkce odpovídá základu SHA-256 6482c72fc4568e092c1e2c2b3af5f0726ef865ad87b5544d2c31cab237600900.
-Při výchozím stavu bez motion-entered se v druhém kroku ukáže počáteční nula. Pouze výchozí CSS poloha pásu se změní na konečný údaj; animace má vlastní from/to, reduced motion zůstává stejné.
-Ověření přes replay layoutu ze stejného webu v Chromiu při 390 px a 1280 px, i s vypnutou animací. Soukromá oprava, žádné nasazení.
+Agenteeq Preview: starší veřejné vydání 0.46.60 je výslovně označené jako záložní po dobu dotazu i při výpadku. Ověřený novější instalátor přepíná název, odkaz a poznámky k vydání společně, jen pro platformu s platným balíčkem. ZIP obsahuje patch pro oba jazyky a test. Ověřeno na snímcích z Chromia 390×844 se zpožděnou odpovědí a HTTP 503; skutečný web nebyl změněn.
+Test používá lokální fixed a releases.json (odchycený veřejný JSON vydání); 0.47.6 je očekávání této přesné testovací sady, ne nový natvrdo doplněný odkaz.
