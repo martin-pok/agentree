@@ -1,0 +1,15 @@
+✔ DMG: obraz vzniká z hotového ZIPu, se zástupcem Aplikací a jen nástroji macOS (2.008795ms)
+✔ DMG: s Developer ID se obraz podepíše a s profilem i notarizuje (0.346752ms)
+✔ DMG: požadavek na notarizaci s ad-hoc identitou nesmí tiše vytvořit beta obraz (0.364669ms)
+✔ DMG: skript nemá závislosti, nespouští shell a mimo macOS skončí srozumitelně (5.878761ms)
+✔ DMG: workflow Vydání ho sestaví po aplikaci, přiloží a zkopíruje pod stálé jméno (0.918112ms)
+✔ DMG: odpojuje se zařízení z výpisu attach – přípojný bod po prvním pokusu může zmizet (0.857982ms)
+✔ DMG: zaneprázdněný svazek se odpojí na další pokus, -force až úplně nakonec (0.472972ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 93.793344

@@ -1,0 +1,60 @@
+--- a/scripts/build-dmg.mjs
++++ b/scripts/build-dmg.mjs
+@@ -55,4 +55,7 @@
+ 
+ export function planDmg({ verze, arch = 'arm64', dist, docasna, identita = '-', notarProfil = '' }) {
++  if (notarProfil && identita === '-') {
++    throw new Error('Notarizace DMG vyžaduje podpis Developer ID (AGENTEEQ_SIGN_IDENTITY).');
++  }
+   const zip = path.posix.join(dist, jmenoZip(verze, arch));
+   const dmg = path.posix.join(dist, jmenoDmg(verze, arch));
+@@ -77,5 +80,7 @@
+       kroky.push(['xcrun', ['notarytool', 'submit', dmg, '--keychain-profile', notarProfil, '--wait']]);
+       kroky.push(['xcrun', ['stapler', 'staple', dmg]]);
++      kroky.push(['xcrun', ['stapler', 'validate', dmg]]);
+     }
++    kroky.push(['codesign', ['--verify', '--strict', '--verbose=2', dmg]]);
+   }
+   return { zip, dmg, obsah, mounted, art, kroky };
+@@ -117,8 +122,13 @@
+   const verze = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version;
+   const dist = path.join(root, 'dist');
++  const identita = process.env.AGENTEEQ_SIGN_IDENTITY || '-';
++  const notarProfil = process.env.AGENTEEQ_NOTARY_PROFILE || '';
++  if (notarProfil && identita === '-') {
++    console.error('Notarizace DMG vyžaduje podpis Developer ID (AGENTEEQ_SIGN_IDENTITY).');
++    process.exit(1);
++  }
+   const docasna = await fs.mkdtemp('/private/tmp/agenteeq-dmg-');
+   const plan = planDmg({verze, arch:process.arch, dist, docasna,
+-    identita:process.env.AGENTEEQ_SIGN_IDENTITY || '-',
+-    notarProfil:process.env.AGENTEEQ_NOTARY_PROFILE || ''});
++    identita, notarProfil});
+   let mounted = false;
+   let zarizeni = '';
+--- a/test/dmg.test.mjs
++++ b/test/dmg.test.mjs
+@@ -41,7 +41,21 @@
+ test('DMG: s Developer ID se obraz podepíše a s profilem i notarizuje', () => {
+   const podepsany = planDmg({ verze: '1.2.3', dist: '/d', docasna: '/t', identita: 'Developer ID Application: X (ABC)' });
+-  assert.deepEqual(podepsany.kroky.at(-1), ['codesign', ['--force', '--sign', 'Developer ID Application: X (ABC)', '--timestamp', '/d/Agenteeq-1.2.3-macOS-arm64.dmg']]);
++  assert.deepEqual(podepsany.kroky.slice(-2), [
++    ['codesign', ['--force', '--sign', 'Developer ID Application: X (ABC)', '--timestamp', podepsany.dmg]],
++    ['codesign', ['--verify', '--strict', '--verbose=2', podepsany.dmg]],
++  ]);
+   const notarizovany = planDmg({ verze: '1.2.3', dist: '/d', docasna: '/t', identita: 'Developer ID Application: X (ABC)', notarProfil: 'agenteeq-notary' });
+-  assert.deepEqual(notarizovany.kroky.slice(-2).map(([p, a]) => [p, a[0]]), [['xcrun', 'notarytool'], ['xcrun', 'stapler']]);
++  assert.deepEqual(notarizovany.kroky.slice(-4), [
++    ['xcrun', ['notarytool', 'submit', notarizovany.dmg, '--keychain-profile', 'agenteeq-notary', '--wait']],
++    ['xcrun', ['stapler', 'staple', notarizovany.dmg]],
++    ['xcrun', ['stapler', 'validate', notarizovany.dmg]],
++    ['codesign', ['--verify', '--strict', '--verbose=2', notarizovany.dmg]],
++  ]);
++});
++
++test('DMG: požadavek na notarizaci s ad-hoc identitou nesmí tiše vytvořit beta obraz', () => {
++  const base = { verze: '1.2.3', dist: '/d', docasna: '/t', notarProfil: 'agenteeq-notary' };
++  assert.throws(() => planDmg(base), /Developer ID/);
++  assert.throws(() => planDmg({ ...base, identita: '-' }), /Developer ID/);
+ });
+ 

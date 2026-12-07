@@ -1,0 +1,3 @@
+# Agenteeq DMG gate
+
+Base 83719ab5289f03f41a1fa32fc013d8372b2610ab. Apply patch and run `node --test test/dmg.test.mjs` (seven Linux tests passed). Notary profile with ad-hoc identity fails before temporary build setup; signed images verify the final outer signature; notarized images validate their stapled ticket before returning success. Existing unsigned Preview path stays unchanged. No Apple tools, notarization, install or deployment performed. PR is deferred unless automatic Vercel previews are confirmed safe.
