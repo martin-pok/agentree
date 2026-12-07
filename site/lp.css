@@ -2106,3 +2106,6 @@ html[data-os='windows'] .platform-download::before { mask-image:url('/platform-w
 .platform-download { gap:8px; }
 /* The navigation label is split across text and OS spans, so only the icon gets spacing. */
 .nav .platform-download::before { margin-right:8px; }
+
+/* Separate footer links by layout, not punctuation. */
+.site-footer .footer-policy-links { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; vertical-align:baseline; }
