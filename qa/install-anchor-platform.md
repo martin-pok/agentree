@@ -1,0 +1,1 @@
+Base ea91bb961cc0c0f8ae0d946edc700b7f231f26ba. Apply with git apply --unidiff-zero qa/install-anchor-platform.patch. Live Chromium before: Windows fragment had Mac selected, Windows hidden. Header click then showed Windows. Six isolated checks on patched platform.js passed. Patched UI not browser-tested; no deploy.

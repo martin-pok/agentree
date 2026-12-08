@@ -1,0 +1,9 @@
+--- a/site/platform.js
++++ b/site/platform.js
+@@ -11,1 +11,5 @@
+-  root.dataset.os = ['mac', 'windows'].includes(requested) ? requested
++  // A shared installation link must make its named section visible.
++  const installTarget = /^\/(?:instalace|en\/install)\/?$/.test(location.pathname)
++    && ['mac', 'windows'].includes(section);
++  root.dataset.os = installTarget ? section
++    : ['mac', 'windows'].includes(requested) ? requested
