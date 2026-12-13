@@ -142,14 +142,14 @@ html[data-os="windows"] .cta-row [data-stahnout="windows-x64"] { order:-1; }
 .unit--dark .text-link { color: var(--on-stage-mute); }
 .unit--dark .text-link:hover { color: var(--on-stage); }
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 28px; margin-top: 8px; }
-.specs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; font-size: 14px; color: var(--mute); }
+.specs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 14px; color: var(--mute); }
 /* Transparent release-channel choice: stable remains primary; tested previews have their own URL. */
 .preview-option { margin: 12px auto 0; max-width: 68ch; font-size: 13px; line-height: 1.6; text-align: center; color: var(--mute); }
 .preview-option .text-link { font-size: inherit; }
+.preview-links { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; vertical-align:baseline; }
 .unit--dark .preview-option { color: var(--on-stage-mute); }
 .unit--dark .specs { color: var(--on-stage-mute); }
 .specs span { display: inline-flex; align-items: center; gap: 10px; }
-.specs span + span::before { content: '·'; }
 
 /* ---------- hlavička ---------- */
 /* Hlavička patří ke scéně: stránka začíná tmavou jednotkou v obou režimech. Nad světlými
@@ -384,7 +384,7 @@ footer { padding-block: 40px 56px; background: var(--paper-2); border-top: 1px s
   .tile--fit .tile-shot { padding-bottom: 40px; }
   .tile--crop .tile-shot { height: 320px; }
   .hero-stage { width: min(100%, 420px); }
-  .specs { font-size: 13px; gap: 6px 8px; }
+  .specs { font-size: 13px; gap: 4px 8px; }
   .specs span { gap: 8px; }
   .logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .source-group, .facts article, .steps li, .gatekeeper, .prikaz { padding: 28px 22px 32px; border-radius: var(--r-lg); }
@@ -2109,4 +2109,27 @@ html[data-os='windows'] .platform-download::before { mask-image:url('/platform-w
 .nav .platform-download::before { margin-right:8px; }
 
 /* Separate footer links by layout, not punctuation. */
-.site-footer .footer-policy-links { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; vertical-align:baseline; }
+.site-footer .footer-policy-links { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; vertical-align:baseline; }
+
+/* Compact the landing download action without reducing its touch target. */
+@media (max-width: 900px) {
+  .mobile-menu-download.platform-download {
+    min-height: 64px;
+    padding: 12px 20px;
+  }
+  .mobile-menu-download.platform-download span[data-os-only] {
+    min-width: 0;
+    justify-items: start;
+    font-size: 20px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .mobile-menu-download.platform-download span[aria-hidden="true"] {
+    flex: none;
+    font-size: 20px;
+  }
+}
+@media (max-width: 380px) {
+  .mobile-menu-download.platform-download span[data-os-only] { font-size: 16px; }
+}
+
