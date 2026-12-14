@@ -1748,7 +1748,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
       customAgents: customAgentsPayload(),
       localAgents: store.localAgents,
       detekce: detekce.payload(),
-      rozhodnuti: rozhodnuti.seznam(),
+      rozhodnuti: local ? rozhodnuti.seznam() : [],
       lan: local ? lan.status() : { ...lan.status(), pin: null, devices: [] },
       tunnels: local ? tunnelsPayload() : { at: 0, list: [], advice: null },
     };

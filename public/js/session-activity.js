@@ -79,7 +79,7 @@ export function backgroundTaskRows(entries) {
 
 export function explainBackground(status, tr = translate) {
   const labels = {
-    'observed-running': (tr) => tr('Codex naposledy hlásil, že příkaz stále běžel. Bez novější odpovědi nevíme, zda už skončil.'),
+    'observed-running': (tr) => tr('Codex naposledy hlásil, že příkaz stále běžel. Bez novější odpovědi není aktuální stav potvrzený.'),
     completed: (tr) => tr('Codex potvrdil, že příkaz na pozadí skončil bez chyby.'),
     failed: (tr) => tr('Codex potvrdil, že příkaz na pozadí skončil s chybou. Technický výstup ověř v Codexu.'),
   };

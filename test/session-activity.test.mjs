@@ -41,7 +41,7 @@ test('background updates use latest event per task and ignore unrelated or malfo
     marker('2','observed-running',2), marker('3','unknown',5),
     marker('<img>', 'completed',6), {seq:7, text:'ordinary tool'},
   ]), [{ id:'1', state:'completed', seq:3, at:3000 }, { id:'2', state:'observed-running', seq:2, at:2000 }]);
-  assert.match(explainBackground('observed-running', en), /do not know/);
+  assert.match(explainBackground('observed-running', en), /needed to confirm/);
 });
 
 test('a session includes direct and nested helpers but never counts itself or unrelated agents', () => {
