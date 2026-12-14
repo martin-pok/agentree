@@ -369,7 +369,8 @@ export function createCloudBillingConnector(ctx, { fetchImpl = globalThis.fetch 
           const costs = st.costModels[date] || {};
           const usage = st.usageModels === null ? null : st.usageModels[date] || {};
           for (const model of new Set([...Object.keys(costs), ...Object.keys(usage || {})])) {
-            const t = usage ? usage[model] || { input: 0, output: 0, cached: 0 } : null;
+            // Chybějící den nebo model v samostatném reportu spotřeby není naměřená nula.
+            const t = usage && Object.hasOwn(usage, model) ? usage[model] : null;
             out.push({ service, date, model: model || null, amount: costs[model] || 0, currency: 'USD', tokens: t && { ...t } });
           }
         }

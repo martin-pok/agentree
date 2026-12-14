@@ -486,6 +486,7 @@ function groupedRoutes(seen, { usageFails = false } = {}) {
     ['api.openai.com/v1/organization/usage/completions', (href) => { seen.push(new URL(href)); return usageFails ? errStatus(403) : okJson({ data: [{ start_time: den, results: [
       { model: 'gpt-6-astra', input_tokens: 900, output_tokens: 100 },
       { model: 'gpt-6-nano', input_tokens: 10, output_tokens: 1 },
+      { model: 'gpt-6-zero', input_tokens: 0, output_tokens: 0 },
     ] }] }); }],
     ['api.anthropic.com/v1/organizations/cost_report', (href) => { seen.push(new URL(href)); return okJson({ data: [{ starting_at: '2026-10-01T00:00:00Z', results: [
       { amount: '250', currency: 'USD', model: 'claude-opus-5' },
@@ -514,7 +515,8 @@ test('Konektor: dotazy jsou seskupené podle modelu/popisu a rozpad sedí s denn
   }
   const nano = entries.find((e) => e.model === 'gpt-6-nano');
   assert.deepEqual({ amount: nano.amount, tokens: nano.tokens }, { amount: 0, tokens: { input: 10, output: 1, cached: 0 } }, 'model jen ve spotřebě má nulový náklad, ne vymyšlený');
-  assert.deepEqual(entries.find((e) => e.model === 'gpt-6-mini').tokens, { input: 0, output: 0, cached: 0 });
+  assert.equal(entries.find((e) => e.model === 'gpt-6-mini').tokens, null, 'bez řádku pro model nelze tvrdit nulovou spotřebu');
+  assert.deepEqual(entries.find((e) => e.model === 'gpt-6-zero').tokens, { input: 0, output: 0, cached: 0 }, 'výslovná nula ze zdroje zůstává nulou');
   assert.deepEqual(entries.find((e) => e.model === 'claude-opus-5'), { service: 'anthropic-api', date: '2026-10-01', model: 'claude-opus-5', amount: 2.5, currency: 'USD', tokens: { input: 70, output: 30, cached: 0 } });
   assertNoSecret(entries, OPENAI_KEY, ANTHROPIC_KEY);
 });
