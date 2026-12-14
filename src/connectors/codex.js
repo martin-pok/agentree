@@ -5,6 +5,7 @@ import { createFileQueue, listFiles, nedavnePrvni } from '../watch.js';
 import { createKorenyPrepisu, rozbalCestu } from '../koreny-prepisu.js';
 import { ui } from '../texty.js';
 import { POCITAC } from '../platform.js';
+import { createCodexTerminalTasks } from './codex-terminal-tasks.js';
 
 const UUID_TAIL = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -408,7 +409,12 @@ export function createCodexConnector(ctx) {
             if (!st.useItems) {
               // Nový formát přepisu je úplný – položky ze starého formátu (response_item) zahodit i s odvozenými poli.
               st.useItems = true;
+              const terminalTasks = st.terminalTasks.snapshot();
+              const terminalAt = new Map(s.transcript.filter(e => e.backgroundTask).map(e => [e.backgroundTask.id, e.at]));
               resetTranscript(s);
+              for (const backgroundTask of terminalTasks) {
+                if (terminalAt.has(backgroundTask.id)) pushEntry(s, { at: terminalAt.get(backgroundTask.id), role: 'system', backgroundTask });
+              }
               s.firstPrompt = '';
               s.lastPrompt = '';
             }
@@ -422,6 +428,10 @@ export function createCodexConnector(ctx) {
             return;
         }
       case 'response_item': {
+        if (st.terminalTasks.apply(o)) {
+          // Reuse the host-only transcript stream; never expose PTY output or IDs in session summaries.
+          pushEntry(s, { at: ts, role: 'system', backgroundTask: st.terminalTasks.latest() });
+        }
         if (p.type === 'function_call' && p.name === 'update_plan') {
           const progress = planProgress(parseJson(p.arguments)?.plan);
           if (progress) s.progress = progress;
@@ -476,7 +486,7 @@ export function createCodexConnector(ctx) {
     if (st && st.size === stat.size && st.mtimeMs === stat.mtimeMs) return;
     if (!st) {
       const base = path.basename(file, '.jsonl');
-      st = { tail: new JsonlTail(file), domov: path.resolve(path.dirname(koreny.najdi(file).koren)), localId: base.match(UUID_TAIL)?.[0] || base, useItems: false, ...createCodexTokenState() };
+      st = { tail: new JsonlTail(file), domov: path.resolve(path.dirname(koreny.najdi(file).koren)), localId: base.match(UUID_TAIL)?.[0] || base, useItems: false, terminalTasks: createCodexTerminalTasks(), ...createCodexTokenState() };
       files.set(file, st);
     }
     const s = store.ensure({ connector: 'codex', localId: st.localId, provider: 'openai', app: 'Codex' });

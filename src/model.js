@@ -109,11 +109,12 @@ export function addTokens(s, ts, delta, sign = 1) {
   if (!Object.keys(hodina).length) delete s.hourlyUsage[k];
 }
 
-export function pushEntry(s, { at, role, text = '', tool, status, questions }) {
+export function pushEntry(s, { at, role, text = '', tool, status, questions, backgroundTask }) {
   const entry = { seq: ++s.seq, at: at || Date.now(), role, text };
   if (tool) entry.tool = tool;
   if (status) entry.status = status;
   if (questions?.length) entry.questions = questions;
+  if (backgroundTask) entry.backgroundTask = backgroundTask;
   s.transcript.push(entry);
   if (s.transcript.length > TRANSCRIPT_MAX) s.transcript.splice(0, s.transcript.length - TRANSCRIPT_MAX);
   s.dirty.push(entry);

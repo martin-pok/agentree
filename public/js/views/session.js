@@ -13,6 +13,7 @@ import { GRIP, applyOrder, saveOrder } from '../layout-prefs.js';
 import { enableReorder } from '../reorder.js';
 import { pdot, projectHref, assignDialog } from '../projects-ui.js';
 import { tr, LOCALE, tomtoPocitaci, tvemPocitaci } from '../i18n.js';
+import { explainActivity, sessionHelpers, runningHelpers, backgroundTaskRows, explainBackground, mountActivityTips } from '../session-activity.js';
 import { ze } from '../predlozky.js';
 import { modifikator, MOD } from '../system.js';
 
@@ -52,6 +53,10 @@ function toolLabel(name) {
   return parts.length > 1 ? `${parts[0]} · ${parts.slice(1).join(' ')}` : parts[0] || 'MCP';
 }
 
+function explainButton(label, explanation, css = '') {
+  return `<button type="button" class="activity-explain ${css}" data-activity-explanation="${esc(explanation)}">${esc(label)}</button>`;
+}
+
 function entryClass(e) {
   return `msg msg--${e.role}${e.status === 'error' ? ' is-error' : ''}`;
 }
@@ -65,7 +70,7 @@ function entryHtml(e) {
       return `<div class="msg-head"><span class="msg-who">${tr('Agent')}</span>${time}</div><div class="msg-body md">${md(e.text)}</div>`;
     case 'tool':
       if (e.questions?.length) return questionsHtml(e, time);
-      return `<div class="tool-line"><span class="tool-name" title="${esc(e.tool || '')}">${esc(toolLabel(e.tool))}</span><span class="tool-text">${esc(firstLine(e.text))}</span>${time}</div>${isLong(e.text) ? `<details><summary>${tr('Celý vstup')}</summary><pre>${esc(e.text)}</pre></details>` : ''}`;
+      return `<div class="tool-line"><button type="button" class="activity-explain activity-explain--tool" data-activity-explanation="${esc(explainActivity(e.tool, e.text))}"><span class="tool-name">${esc(toolLabel(e.tool))}</span><span class="tool-text">${esc(firstLine(e.text))}</span></button>${time}</div>${isLong(e.text) ? `<details><summary>${tr('Celý vstup')}</summary><pre>${esc(e.text)}</pre></details>` : ''}`;
     case 'result':
       return `<div class="tool-line result">${e.status === 'error' ? ICON.close : ICON.check}<span class="tool-text">${esc(firstLine(e.text) || tr('Hotovo'))}</span></div>${isLong(e.text) ? `<details><summary>${tr('Výstup')}</summary><pre>${esc(e.text)}</pre></details>` : ''}`;
     case 'error':
@@ -158,6 +163,8 @@ function mount(el, [id]) {
       <aside class="session-side" data-region="side"></aside>
     </div>
   </div>`;
+  v.activityTips?.dispose();
+  v.activityTips = mountActivityTips(el);
   const list = el.querySelector('[data-list]');
   const jump = el.querySelector('[data-jump]');
   const hint = el.querySelector('[data-hint]');
@@ -287,7 +294,8 @@ function mount(el, [id]) {
 function renderTranscript(el, t) {
   const list = el.querySelector('[data-list]');
   const jump = el.querySelector('[data-jump]');
-  const entries = [...t.entries.values()].sort((a, b) => a.seq - b.seq).slice(-MAX_RENDERED);
+  const recent = [...t.entries.values()].sort((a, b) => a.seq - b.seq).slice(-MAX_RENDERED);
+  const entries = recent.filter(e => !e.backgroundTask);
   const keep = new Set(entries.map((e) => e.seq));
   for (const [seq, node] of v.rendered) {
     if (!keep.has(seq)) {
@@ -327,6 +335,7 @@ function renderTranscript(el, t) {
     else jump.hidden = false;
   }
   v.syncHint?.();
+  return recent;
 }
 
 // Konverzace Claude Code, ze které nepřišla žádná událost propojení, má stav jen z přepisu
@@ -381,7 +390,8 @@ function update() {
     }
     return;
   }
-  if (t) renderTranscript(el, t);
+  const recent = t ? renderTranscript(el, t) : [];
+  v.activityTips?.refresh();
 
   // Když agent čeká na tebe (nebo vzdálený agent selhal), patří tlačítka k pokračování do karty
   // s požadavkem – tam, kde je otázka. V hlavičce by stejné tlačítko viselo podruhé.
@@ -426,10 +436,17 @@ function update() {
   }
   const tok = s.tokens || {};
   const hasTokens = sessionTotal(s) + (tok.cacheRead || 0) > 0;
-  const helpers = [...state.sessions.values()].filter((x) => x.parentId === s.id);
+  const helpers = sessionHelpers(state.sessions.values(), s.id);
   const reviews = helpers.filter((x) => x.subagent?.kind === 'review');
   // Pomocní agenti mají vlastní přepis, takže na ně jde prokliknout a vidět, co vlastně dělali.
   const helperAgents = helpers.filter((x) => x.subagent?.kind !== 'review');
+  const terminal = s.connector === 'codex' && t && !t.jenNaHostiteli
+    ? backgroundTaskRows(recent) : [];
+  const taskStatus = {
+    'observed-running': tr('Naposledy běžela'),
+    completed: tr('Dokončena'),
+    failed: tr('Skončila chybou'),
+  };
   const parent = s.parentId ? state.sessions.get(s.parentId) : null;
   const limits = limitGauges(state.limits, now, { size: 'sm', provider: s.provider });
   // Souhrn drží jen prvních 280 znaků; celé zadání je v přepisu, který už je načtený.
@@ -522,9 +539,10 @@ function update() {
           <div><dt>${tr('Zadání')}</dt><dd>${s.turns ?? '–'}</dd></div>
           <div><dt>${tr('Tokeny')}</dt><dd>${hasTokens ? fmtTok(sessionTotal(s)) : '–'}</dd></div>
           ${reviews.length ? `<div><dt>${tr('Automatické kontroly')}</dt><dd>${reviews.length} · ${fmtTok(reviews.reduce((a, x) => a + sessionTotal(x), 0))}</dd></div>` : ''}
-          ${helperAgents.length ? `<div><dt>${tr('Pomocní agenti')}</dt><dd>${helperAgents.length} · ${fmtTok(helperAgents.reduce((a, x) => a + sessionTotal(x), 0))}</dd></div>` : ''}
-          ${helperAgents.length ? `<div class="wide"><dt>${tr('Co dělali')}</dt><dd><ul class="helper-list">${helperAgents.map((x) => `<li><a class="link-inline" href="#/agent/${encodeURIComponent(x.id)}">${esc(x.title)}</a><span class="muted small">${fmtTok(sessionTotal(x))}</span></li>`).join('')}</ul></dd></div>` : ''}
-          ${s.taskName ? `<div><dt>${tr('Spuštění úlohy')}</dt><dd>${[...state.sessions.values()].filter((x) => x.connector === s.connector && x.taskName === s.taskName).length}</dd></div>` : ''}
+          ${helperAgents.length ? `<div><dt>${tr('Pomocní agenti')}</dt><dd>${tr('Právě pracuje: {0} z {1}', runningHelpers(helperAgents), helperAgents.length)}</dd></div>` : ''}
+          ${helperAgents.length ? `<div class="wide"><dt>${tr('Stav pomocných agentů')}</dt><dd><ul class="helper-list">${helperAgents.map((x) => `<li><a class="link-inline" href="#/agent/${encodeURIComponent(x.id)}">${esc(x.title)}</a><span class="helper-meta">${x.done ? `<span class="badge badge--ok">${tr('Hotovo')}</span>` : statusPill(x.stale && x.status === 'working' ? 'unknown' : x)}<span class="muted small">${fmtTok(sessionTotal(x))}</span></span></li>`).join('')}</ul></dd></div>` : ''}
+          ${terminal.length ? `<div class="wide"><dt>${tr('Terminálové úlohy na pozadí')}</dt><dd><ul class="helper-list">${terminal.map(x => `<li>${explainButton(tr('Úloha č. {0}', x.id), explainBackground(x.state), 'activity-explain--plain')}<span class="helper-meta"><span>${taskStatus[x.state]}</span>${x.at ? `<time class="muted small" title="${esc(dateTime(x.at))}">${timeHM(x.at)}</time>` : ''}</span></li>`).join('')}</ul></dd></div>` : ''}
+          ${s.taskName ? `<div><dt>${explainButton(tr('Spuštění úlohy'), explainActivity('scheduled', ''), 'activity-explain--plain')}</dt><dd>${[...state.sessions.values()].filter((x) => x.connector === s.connector && x.taskName === s.taskName).length}</dd></div>` : ''}
           ${parent ? `<div class="wide"><dt>${tr('Patří ke konverzaci')}</dt><dd><a class="link-inline" href="#/agent/${encodeURIComponent(parent.id)}">${esc(parent.title)}</a></dd></div>` : ''}
           <div class="wide"><dt>ID</dt><dd class="mono-sm">${esc(s.id)}</dd></div>
         </dl>
@@ -535,6 +553,7 @@ function update() {
       ${lastPrompt ? `<section class="card side-card" data-card="prompt" aria-labelledby="lp-h">${GRIP}<h3 id="lp-h">${tr('Poslední zadání')}</h3><blockquote class="quote${longPrompt && !v.quoteOpen ? ' is-clamped' : ''}" id="lp-text">${esc(lastPrompt)}</blockquote>${longPrompt ? `<button class="link link--block" type="button" data-quote-toggle aria-expanded="${v.quoteOpen}" aria-controls="lp-text">${v.quoteOpen ? tr('Sbalit zadání') : tr('Zobrazit celé zadání')}</button>` : ''}</section>` : ''}`;
   fill(el, 'side', processDetails);
   applyOrder(sideBox, '.side-card[data-card]', 'agentSide');
+  v.activityTips?.refresh();
   }
 }
 
@@ -544,6 +563,8 @@ export default {
   mount,
   update,
   unmount() {
+    v.activityTips?.dispose();
+    v.activityTips = null;
     state.transcripts.delete(v.id);
     if (v.onDocPointer) document.removeEventListener('pointerdown', v.onDocPointer, true);
     v.sideDrag?.zrus();
