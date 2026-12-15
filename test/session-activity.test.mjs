@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import EN from '../public/js/i18n/en.js';
-import { explainActivity, sessionHelpers, runningHelpers, backgroundTaskRows, explainBackground } from '../public/js/session-activity.js';
+import { explainActivity, sessionHelpers, runningHelpers, backgroundTaskRows, explainBackground, mountActivityTips } from '../public/js/session-activity.js';
 
 const en = (s) => EN.texty[s] || s;
 
@@ -49,4 +49,61 @@ test('a session includes direct and nested helpers but never counts itself or un
   const result = sessionHelpers([x('c','b'), x('a','c'), x('b','a','waiting'), x('other','else')], 'a');
   assert.deepEqual(result.map(e => e.id), ['b','c']);
   assert.equal(runningHelpers(result),1);
+});
+
+test('Escape dismisses a hovered tip without stealing keyboard input outside the session', () => {
+  class Element extends EventTarget {
+    attrs = new Map();
+    style = {};
+    dataset = { activityExplanation: 'Runs tests' };
+    contains(node) { return node === this || (this.child != null && node === this.child); }
+    closest() { return this; }
+    setAttribute(key, value) { this.attrs.set(key, value); }
+    removeAttribute(key) { this.attrs.delete(key); }
+    getBoundingClientRect() { return { left: 10, top: 10, right: 40, bottom: 40, width: 30, height: 30 }; }
+    remove() { this.removed = true; }
+  }
+  const doc = new EventTarget();
+  const box = new Element();
+  const root = new Element();
+  const button = root.child = new Element();
+  const outside = new Element();
+  doc.createElement = () => box;
+  doc.body = { append() {} };
+  const globals = { document: doc, window: new EventTarget(), innerWidth: 1000, innerHeight: 700 };
+  const previous = Object.entries(globals).map(([k, v]) => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, k);
+    Object.defineProperty(globalThis, k, { value: v, configurable: true });
+    return [k, descriptor];
+  });
+  const dispatch = (on, type, target, props = {}) => {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'target', { value: target });
+    Object.assign(event, props);
+    on.dispatchEvent(event);
+    return event;
+  };
+  let tips;
+  try {
+    tips = mountActivityTips(root);
+    dispatch(root, 'pointerover', button, { pointerType: 'mouse' });
+    assert.equal(box.hidden, false);
+    assert.equal(button.attrs.has('aria-describedby'), true);
+    assert.equal(dispatch(doc, 'keydown', outside, { key: 'Escape' }).defaultPrevented, false);
+    assert.equal(box.hidden, true);
+    assert.equal(button.attrs.has('aria-describedby'), false);
+    dispatch(root, 'focusin', button);
+    assert.equal(box.hidden, false);
+    assert.equal(dispatch(doc, 'keydown', button, { key: 'Escape' }).defaultPrevented, true);
+    assert.equal(box.hidden, true);
+    tips.dispose();
+    tips = null;
+    assert.equal(box.removed, true);
+  } finally {
+    tips?.dispose();
+    for (const [k, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, k, descriptor);
+      else delete globalThis[k];
+    }
+  }
 });
