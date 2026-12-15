@@ -121,7 +121,7 @@ export function mountActivityTips(root) {
     [root, 'focusin', e => { const t = trigger(e); if (t) { focus = t; if (dismissed === t) dismissed = null; draw(); } }],
     [root, 'focusout', e => { if (trigger(e) === focus) { focus = null; draw(); } }],
     [document, 'click', e => { if (box.contains(e.target)) return; const t = trigger(e); if (!t || !root.contains(t)) { pressed = null; draw(); return; } if (pressed === t) { pressed = null; dismissed = t; } else { pressed = t; dismissed = null; } draw(); }],
-    [root, 'keydown', e => { if (e.key === 'Escape' && current) { dismissed = current; pressed = null; draw(); e.preventDefault(); e.stopPropagation(); } }, true],
+    [document, 'keydown', e => { if (e.key === 'Escape' && current) { dismissed = current; pressed = null; draw(); if (root.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true],
     [window, 'resize', draw], [window, 'scroll', draw, true],
   ];
   for (const [el, type, fn, capture] of handlers) el.addEventListener(type, fn, capture);
