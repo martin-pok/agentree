@@ -625,3 +625,25 @@ test('aktualizace: kontrola každých 15 minut a hned po návratu do aplikace', 
   assert.match(klient, /addEventListener\('focus', zkontrolujAktualizaciPriNavratu\)/);
   assert.match(klient, /5 \* 60e3/, 'při návratu nejvýš jednou za 5 minut');
 });
+
+test('Preview finds the newest compatible newer Mac bundle without offering a downgrade', async () => {
+  const valid = { ...release('0.47.6'), prerelease: true };
+  const withoutMac = { ...release('0.47.7'), prerelease: true, assets: [] };
+  const undigestedMac = { ...release('0.47.8', null), prerelease: true };
+  const payload = [valid, undigestedMac, withoutMac];
+  const make = async (version) => new UpdateService({
+    version, channel: 'preview', platform: 'darwin', arch: 'arm64',
+    dataDir: await tempDir('preview-compat-'),
+    fetchImpl: async (url) => {
+      assert.equal(url, PREVIEW_RELEASES_URL);
+      return new Response(JSON.stringify(payload), { status: 200 });
+    }
+  });
+  const forOlderMac = await (await make('0.47.5')).check();
+  assert.equal(forOlderMac.status, 'available');
+  assert.equal(forOlderMac.latestVersion, '0.47.6');
+  assert.equal(forOlderMac.asset.name, 'Agenteeq-0.47.6-macOS-arm64.zip');
+  const currentMac = await (await make('0.47.6')).check();
+  assert.equal(currentMac.status, 'unsupported');
+  assert.equal(currentMac.asset, null);
+});
