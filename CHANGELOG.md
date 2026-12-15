@@ -1,8 +1,15 @@
 # Changelog
 
-## Nevydáno
+## 0.47.8 – 2026-12-15 · Pomocní agenti, úlohy Codexu a srozumitelná aktivita
 
-- Klávesa Escape zavře vysvětlivku u příkazu i tehdy, když fokus zůstává jinde.
+Vydání obsahuje i dosud nevydanou 0.47.7 (plastičtí roboti).
+
+- **Pomocní agenti (subagenti) vidět:** u agenta je počet skutečně běžících pomocníků, vnoření pomocníci i samostatné kontroly a u každého jeho vlastní stav. Když vnořený pomocník potřebuje tebe, ukáže se to na viditelném nadřazeném agentovi a odkaz vede do správné relace.
+- **Úlohy Codexu na pozadí:** místní Codex má vlastní seznam úloh v terminálu se stavem běží / hotovo / selhalo. Výstup terminálu se pro něj nikdy neukládá.
+- **Aktivita lidsky:** známé příkazy a akce agenta vysvětlí krátká věta česky i anglicky (najetí myší, fokus i dotyk). Neznámý účel se nedomýšlí. Klávesa Escape vysvětlivku zavře i tehdy, když fokus zůstává jinde.
+- **Aktualizace Preview najde nejnovější balíček:** neúplná novější položka už nezakryje novější ověřený balíček pro tvůj počítač. Stable se nemění.
+- **Web:** nabídka na telefonu má popisky Mac/Windows na jednom řádku, odkazy „přeskočit na obsah“ a „nahoru“ fungují z klávesnice, z textů zmizely ozdobné tečky.
+- **Spolehlivější sestavení pro Windows** (rozbalení WebView2 SDK) a aktualizované akce v CI.
 
 ## 0.47.7 – 2026-11-15 · Plastičtí roboti
 
