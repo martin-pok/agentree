@@ -95,3 +95,46 @@ test('rozsah telefonu: přepis a výstup agenta ne, souhrny ano', () => {
   assert.equal(remoteScope('GET', '/api/runs/abc/log').ok, false);
   for (const p of ['/api/state', '/api/sessions/abc', '/api/stream']) assert.equal(remoteScope('GET', p).ok, true, p);
 });
+
+test('telefon dostane stav bez detailu žádosti; místní rozhodnutí se vrátí právě jednou', async (t) => {
+  const s = await startTestServer({}, { networkInterfaces: () => ({}) });
+  t.after(() => s.close());
+  s.app.datastore.data.settings.tailscaleAccess = true;
+  s.app.lan.hosts = () => [JMENO];
+  t.after(() => { s.app.datastore.data.settings.tailscaleAccess = false; });
+  const here = api(s.url), port = Number(new URL(s.url).port);
+  const { pin } = (await here.send('POST', '/api/lan/pin', {})).body;
+  const par = await pozadavek(port, '/api/lan/pair', { method:'POST', headers:{ 'X-Agenteeq':'1','Content-Type':'application/json' }, body:JSON.stringify({pin:pin.code,label:'Testovací telefon'}) });
+  assert.equal(par.status,200);
+  const cookie = String(par.cookie?.[0] || '').split(';')[0];
+  const mac = proud(port, { Host: `127.0.0.1:${port}` });
+  const tel = proud(port, { Host: JMENO, Cookie: cookie });
+  t.after(() => { mac.zavri(); tel.zavri(); });
+  await waitFor(() => mac.text().includes('event: hello') && tel.text().includes('event: hello'));
+
+  const marker = 'synthetic-private-choice-only';
+  s.app.detekce.pritomnost(true);
+  const pending = s.app.rozhodnuti.zadost({
+    session_id:'permission-fixture', hook_event_name:'PermissionRequest', tool_name:'Read',
+    tool_input:{file_path:`/test/${marker}`}, cwd:'/test',
+  });
+  const local = (await here.get('/api/state')).body.rozhodnuti;
+  assert.equal(local.length, 1);
+  assert.match(JSON.stringify(local), new RegExp(marker));
+  const remote = await pozadavek(port, '/api/state', { headers: {Cookie:cookie} });
+  assert.equal(remote.status, 200);
+  assert.deepEqual(JSON.parse(remote.body).rozhodnuti, []);
+  assert.doesNotMatch(remote.body, new RegExp(marker));
+
+  // A later generic state event proves the remote subscription is active, not merely silent.
+  const agent = s.app.store.ensure({ connector:'claude-code', localId:'permission-fixture',provider:'anthropic',app:'Claude Code' });
+  agent.title = 'Testovací agent'; agent.lastAt = Date.now(); s.app.store.commit(agent);
+  await waitFor(() => mac.text().includes('event: rozhodnuti') && tel.text().includes('Testovací agent'));
+  assert.ok(mac.text().includes(marker));
+  assert.doesNotMatch(tel.text(), /event: rozhodnuti|synthetic-private-choice-only/);
+
+  const endpoint = `/api/rozhodnuti/${local[0].id}/zamitnout`;
+  assert.equal((await here.send('POST',endpoint,{})).status,200);
+  assert.equal((await pending).hookSpecificOutput.decision.behavior,'deny');
+  assert.equal((await here.send('POST',endpoint,{})).status,410);
+});

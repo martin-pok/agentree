@@ -1,5 +1,9 @@
 # Changelog
 
+## Nevydáno
+
+- Klávesa Escape zavře vysvětlivku u příkazu i tehdy, když fokus zůstává jinde.
+
 ## 0.47.7 – 2026-11-15 · Plastičtí roboti
 
 - **Plné těleso, ne placka:** hlava i trup jsou v otočce jedním vyplněným tvarem se zaobleným průřezem blízkým krychli. Na 90° je vidět celá hloubka a hlava se v půlce otočky nenafukuje. Žádné slepené stěny.

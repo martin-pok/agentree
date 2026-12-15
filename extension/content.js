@@ -170,7 +170,12 @@
     // rozšíření bylo znovu načteno – okno se na tuhle stránku nedoptá, jinak nic nechybí
   }
 
-  new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+  // Some providers reuse a DOM node and only toggle Claude's streaming flag
+  // or the stop button's identity. Observe those signals without tracking layout/style churn.
+  new MutationObserver(schedule).observe(document.documentElement, {
+    subtree: true, childList: true, characterData: true, attributes: true,
+    attributeFilter: ['data-is-streaming', 'data-testid', 'aria-label'],
+  });
   handoff();
   setInterval(schedule, 5000);
   window.addEventListener('popstate', schedule);

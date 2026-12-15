@@ -11,22 +11,33 @@ const POZORNOST = ['needs_input', 'failed', 'limited'];
 
 export function selectAgents(sessions) {
   const all = [...sessions];
-  const ids = new Set(all.map((s) => s.id));
+  const byId = new Map(all.map((s) => [s.id, s]));
   const latest = new Map();
   const odDeti = new Map(); // id rodiče → podřízený s nejnaléhavějším stavem
   for (const s of all) {
     const key = taskKey(s);
     if (key && (latest.get(key)?.lastAt ?? -1) < s.lastAt) latest.set(key, s);
     const rank = POZORNOST.indexOf(s.status);
-    if (s.parentId && ids.has(s.parentId) && rank >= 0) {
-      const dosud = odDeti.get(s.parentId);
-      if (!dosud || rank < POZORNOST.indexOf(dosud.status)) odDeti.set(s.parentId, s);
+    if (!s.parentId || !byId.has(s.parentId) || rank < 0) continue;
+    // Keep malformed cycles isolated. An orphan is visible as a root, like before.
+    const seen = new Set([s.id]);
+    let root = s;
+    let depth = 0;
+    while (root.parentId && byId.has(root.parentId) && !seen.has(root.parentId)) {
+      root = byId.get(root.parentId);
+      seen.add(root.id);
+      depth++;
+    }
+    if (root.parentId && byId.has(root.parentId)) continue;
+    const previous = odDeti.get(root.id);
+    if (!previous || rank < previous.rank || (rank === previous.rank && depth < previous.depth)) {
+      odDeti.set(root.id, { agent: s, rank, depth });
     }
   }
-  return all.filter((s) => (!s.parentId || !ids.has(s.parentId))
+  return all.filter((s) => (!s.parentId || !byId.has(s.parentId))
     && (!taskKey(s) || latest.get(taskKey(s)) === s))
     .map((s) => {
-      const dite = odDeti.get(s.id);
+      const dite = odDeti.get(s.id)?.agent;
       if (!dite || POZORNOST.includes(s.status)) return s;
       return { ...s, status: dite.status, reason: dite.reason, stale: Boolean(dite.stale), done: false, activity: '', pozornostOd: dite.id };
     });

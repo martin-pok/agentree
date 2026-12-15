@@ -49,9 +49,12 @@ await fs.mkdir(domov, { recursive: true });
 if (mac) spawnSync('ditto', ['-x', '-k', archiv, rozbaleno], { stdio: 'inherit' });
 else {
   // Cesty do PowerShellu jen proměnnou prostředí: pracovní složka je pod %TEMP% (scripts/powershell.mjs).
-  const { argumenty, prostredi } = powershell('Expand-Archive -LiteralPath $env:AGENTEEQ_ARCHIV -DestinationPath $env:AGENTEEQ_ROZBALENO',
+  // This fresh QA directory needs no overwrite; use the older .NET-compatible overload.
+  const { argumenty, prostredi } = powershell('Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:AGENTEEQ_ARCHIV, $env:AGENTEEQ_ROZBALENO)',
     { AGENTEEQ_ARCHIV: archiv, AGENTEEQ_ROZBALENO: rozbaleno });
-  spawnSync('powershell.exe', argumenty, { stdio: 'inherit', env: { ...process.env, ...prostredi } });
+  const result = spawnSync('powershell.exe', argumenty, { stdio: 'inherit', env: { ...process.env, ...prostredi } });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`Rozbalení Windows archivu selhalo (stav ${result.status}).`);
 }
 const spustitelny = mac ? path.join(rozbaleno, 'Agenteeq.app', 'Contents', 'MacOS', 'Agenteeq') : path.join(rozbaleno, 'Agenteeq', 'Agenteeq.exe');
 try { await fs.access(spustitelny); zapis(true, `archiv se rozbalil (${path.basename(archiv)})`); } catch {

@@ -27,9 +27,9 @@ const ZAKAZANE_CTENI = [
   [/^\/api\/runs\/[\w-]+\/log$/, () => ui('Výstup agenta je vidět jen {0}. Telefon ukazuje souhrn.', POCITAC.naHostiteli)],
 ];
 
-// Události SSE jen pro hostitele: text přepisu a stav párování (jednorázový kód a seznam
-// spárovaných zařízení – telefon nesmí vidět ani jedno).
-export const JEN_NA_HOSTITELI_UDALOSTI = new Set(['transcript', 'lan']);
+// Události SSE jen pro hostitele: text přepisu, detail žádosti o povolení
+// a stav párování včetně kódu a seznamu zařízení.
+export const JEN_NA_HOSTITELI_UDALOSTI = new Set(['transcript', 'lan', 'rozhodnuti']);
 
 export function remoteScope(method, pathname) {
   if (!pathname.startsWith('/api/')) return { ok: true };

@@ -391,15 +391,18 @@ function updateChrome() {
   setBadge('more', state.alerts.unread, 'coral', `${state.alerts.unread} ${tr('nepřečtených upozornění')}`);
   const sheetBadge = sheet.querySelector('[data-sheet-badge="upozorneni"]');
   if (sheetBadge) {
-    sheetBadge.hidden = !state.alerts.unread;
-    sheetBadge.textContent = state.alerts.unread > 9 ? '10+' : String(state.alerts.unread);
-    sheetBadge.dataset.tone = 'coral';
+    const hidden = !state.alerts.unread;
+    const text = state.alerts.unread > 9 ? '10+' : String(state.alerts.unread);
+    if (sheetBadge.hidden !== hidden) sheetBadge.hidden = hidden;
+    if (sheetBadge.textContent !== text) sheetBadge.textContent = text;
+    if (sheetBadge.dataset.tone !== 'coral') sheetBadge.dataset.tone = 'coral';
   }
 
   if (bellBadge.hidden !== !state.alerts.unread) bellBadge.hidden = !state.alerts.unread;
   const bellText = state.alerts.unread > 9 ? '10+' : String(state.alerts.unread);
   if (bellBadge.textContent !== bellText) bellBadge.textContent = bellText;
-  bell.setAttribute('aria-label', state.alerts.unread ? tr('Upozornění, {0} nepřečtených', state.alerts.unread) : tr('Upozornění'));
+  const bellLabel = state.alerts.unread ? tr('Upozornění, {0} nepřečtených', state.alerts.unread) : tr('Upozornění');
+  if (bell.getAttribute('aria-label') !== bellLabel) bell.setAttribute('aria-label', bellLabel);
 
   renderStage(all);
 
