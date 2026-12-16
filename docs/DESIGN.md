@@ -1,5 +1,9 @@
 # Design systém
 
+## Podpis studia při spuštění macOS
+
+Podpis POKORNY DESIGN je krátký doplněk skutečné načítací obrazovky, ne samostatné intro. Používá původní vektory `pd_a`, `pd_b` a `pd_word` z Vixie. Zachovává robota, text stavu a okamžitý přechod do připravené aplikace; při rychlém startu se může zkrátit. Nehraje při aktualizaci, chybě, obnovení načítacího pohledu ani při omezeném pohybu. Spouští ho jen macOS plášť, bez sítě a bez čekání.
+
 Jeden systém pro všechny produkty: aplikaci (`public/`), web (`site/`), okno rozšíření pro Chrome
 (`extension/`) a podklady pro obchod (`branding/chrome-web-store/`). Hodnoty žijí v tokenech
 `public/styles.css :root`. Web a rozšíření je opisují a shodu hlídají testy. Komponenta si nesmí

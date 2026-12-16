@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // Načítací scéna (public/nacitani.html) ve vlastním webovém pohledu nad rozhraním. Běží od
     // prvního snímku okna až do načtení dat, takže animace značky jede souvisle bez střihu.
     var loaderWeb: WKWebView!
+    private var loaderCredited = false
     var loaderURL: URL?
     var loaderText = ""
     var loaderRetry = false
@@ -419,7 +420,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         showLoading(); webView.reload()
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if webView === loaderWeb { applyLoaderState() }
+        if webView === loaderWeb {
+            applyLoaderState()
+            if !loaderCredited {
+                loaderCredited = true
+                if !loading.isHidden && !loaderRetry && !loaderProgress && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    loaderWeb.evaluateJavaScript("window.agenteeqStudioCredit?.()")
+                }
+            }
+        }
         if webView === web { applyPendingAgentRoute() }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

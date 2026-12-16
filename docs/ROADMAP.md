@@ -1,5 +1,9 @@
 # Roadmapa Agenteeq
 
+## Ověřit podpis studia v nativním macOS
+
+- Kandidát studia zachovává stávající loader i okamžitý přechod do aplikace. Fixture a vykreslení skutečné HTML obrazovky ověřeny v Chromiu (start, chyba, aktualizace a omezený pohyb). Zbývá kompilace a ověření startu z Finderu v podepsaném balíčku na Macu, včetně rychlého startu, chyby serveru, aktualizace, obnovení okna a omezeného pohybu. Není vydáno.
+
 ## Aktuální fronta — audit 30. 10. 2026
 
 Zdroj pravdy: [plný audit appky, rozšíření a webu](PRODUCT-AUDIT-2026-10-30.md). Vydané Preview je **0.46.88** (8. 11. 2026, 8 příloh, SHA-256 ověřeno proti otiskům GitHubu; obsahuje i 0.46.87), předchozí **0.46.86** (publikace 41084284085), Stable Latest **0.46.58**, veřejný Chrome Store stále **0.46.55**. Repozitář je veřejný. Produkční web odpovídá main `95093a1`.

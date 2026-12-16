@@ -8,6 +8,13 @@
   const znovu = document.getElementById('nacitani-znovu');
   const prubeh = document.getElementById('nacitani-progress');
   const ukoncit = document.getElementById('nacitani-ukoncit');
+  const signature = document.getElementById('nacitani-signature');
+  let signatureUsed = false;
+  window.agenteeqStudioCredit = () => {
+    if (signatureUsed || !znovu.hidden || !prubeh.hidden) return;
+    signatureUsed = true;
+    signature.hidden = false;
+  };
   const setLanguage = (language) => {
     const english = language === 'en';
     document.documentElement.lang = english ? 'en' : 'cs';
@@ -18,6 +25,7 @@
   setLanguage(window.agenteeqLoaderLanguage);
   window.agenteeqNacitani = (stav) => {
     if (!stav || typeof stav !== 'object') return;
+    if (stav.znovu === true || stav.progress === true) signature.hidden = true;
     if (typeof stav.language === 'string') setLanguage(stav.language);
     if (typeof stav.text === 'string' && stav.text) text.textContent = stav.text;
     znovu.hidden = stav.znovu !== true;

@@ -2,6 +2,7 @@
 
 ## Nevydáno
 
+- Při startu Agenteequ na Macu se během načítání krátce zobrazí podpis POKORNY DESIGN. Na připravenou aplikaci se kvůli animaci nečeká.
 - Klávesa Escape zavře vysvětlivku u příkazu i tehdy, když fokus zůstává jinde.
 
 ## 0.47.7 – 2026-11-15 · Plastičtí roboti
