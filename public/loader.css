@@ -190,17 +190,17 @@
 
 /* Cold-launch studio credit; independent of the status and app readiness. */
 .loader-signature {
-  position: absolute; inset: auto auto 18px 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 7px; padding: 8px 11px;
+  position: absolute; inset: auto auto 16px 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
   background: #212121; border-radius: 6px; pointer-events: none;
   animation: pd-credit 1.65s both;
 }
 .loader-signature[hidden] { display: none; }
-.loader-signature-mark { display: grid; width: 23px; }
+.loader-signature-mark { display: grid; width: 24px; }
 .loader-signature-mark img { width: 100%; grid-area: 1 / 1; }
 .loader-signature-mark img:first-child { animation: pd-credit-a .52s both; }
 .loader-signature-mark img:last-child { animation: pd-credit-b .52s both; }
-.loader-signature-word { width: 107px; animation: pd-credit-word .4s .34s both; }
+.loader-signature-word { width: 140px; animation: pd-credit-word .4s .34s both; }
 @keyframes pd-credit { 0%, 100% { opacity: 0 } 12%, 82% { opacity: 1 } }
 @keyframes pd-credit-a { from { transform: translate(-3px, 3px) } }
 @keyframes pd-credit-b { from { transform: translate(3px, -3px) } }
