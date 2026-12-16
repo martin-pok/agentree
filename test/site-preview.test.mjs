@@ -30,6 +30,17 @@ test('newest published Preview is chosen by semantic version, not GitHub list or
   });
 });
 
+test('Preview compares the exact asset and updates links after the repository rename', () => {
+  const release = make('0.47.8');
+  const asset = release.assets[0];
+  asset.browser_download_url = asset.browser_download_url.replace('/agentree/', '/agenteeq/');
+  const renamed = 'https://github.com/martin-pok/agenteeq';
+  assert.equal(latestPublicMacPreview([release]).href, asset.browser_download_url);
+  assert.equal(latestPublicMacPreview([release]).notes, renamed + '/releases/tag/v0.47.8');
+  asset.browser_download_url += '?unexpected=1';
+  assert.equal(latestPublicMacPreview([release]), null);
+});
+
 test('drafts, stable releases, malformed tags and old previews cannot overwrite published fallback', () => {
   assert.equal(latestPublicMacPreview([
     make('0.46.99', { draft: true }),
