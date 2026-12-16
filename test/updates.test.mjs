@@ -51,6 +51,20 @@ test('aktualizace: přijímá jen platné semver a přesný balíček platformy'
   assert.equal((await wrongOrigin.check()).status, 'unsupported');
 });
 
+test('aktualizace: stejný balíček funguje i po přejmenování repozitáře', async () => {
+  const payload = release();
+  const asset = payload.assets[0];
+  asset.browser_download_url = asset.browser_download_url.replace('/agentree/', '/agenteeq/');
+  const service = new UpdateService({
+    version: '0.29.9', dataDir: await tempDir('agenteeq-updates-'), platform: 'darwin', arch: 'arm64',
+    fetchImpl: async (url) => url === asset.browser_download_url
+      ? new Response('zip!', { headers: { 'content-length': '4' } })
+      : fetchForUpdate(payload)(url),
+  });
+  assert.equal((await service.check()).status, 'available');
+  assert.equal((await service.download()).ok, true);
+});
+
 test('aktualizace: stažení je lokální, atomické a nové ověření ho nemaže', async () => {
   const dir = await tempDir('agenteeq-updates-');
   const service = new UpdateService({ version: '0.29.9', dataDir: dir, fetchImpl: fetchForUpdate(), platform: 'darwin', arch: 'arm64' });

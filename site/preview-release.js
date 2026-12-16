@@ -2,6 +2,7 @@
 // The HTML contains a known-good published Preview link, so network/API failures never
 // produce a broken CTA or expose a private Draft. The Stable CTA is separate.
 const REPO = 'https://github.com/martin-pok/agentree';
+const RENAMED_REPO = 'https://github.com/martin-pok/agenteeq';
 export const PREVIEW_API = 'https://api.github.com/repos/martin-pok/agentree/releases?per_page=20';
 const VERSION = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
@@ -39,13 +40,14 @@ export function latestPublicPreview(releases, fallback = 'v0.46.6', platform = '
     if (!newer(release.tag_name, best?.tag || fallback)) continue;
     const version = release.tag_name.slice(1);
     const name = assetName(version);
-    const href = `${REPO}/releases/download/${release.tag_name}/${name}`;
+    const assetPath = `/releases/download/${release.tag_name}/${name}`;
     const asset = Array.isArray(release.assets) && release.assets.find((a) => a?.name === name);
+    const repo = [REPO, RENAMED_REPO].find((candidate) => asset?.browser_download_url === candidate + assetPath);
     // Never use an API-provided arbitrary link. Require an exact repo/tag/name,
     // a nonempty bounded file and a GitHub-disclosed checksum.
-    if (!asset || asset.browser_download_url !== href || !Number.isSafeInteger(asset.size)
+    if (!repo || !Number.isSafeInteger(asset.size)
         || asset.size < 1 || asset.size > MAX_BYTES || !SHA256.test(asset.digest)) continue;
-    best = { tag: release.tag_name, version, href, notes: `${REPO}/releases/tag/${release.tag_name}` };
+    best = { tag: release.tag_name, version, href: repo + assetPath, notes: `${repo}/releases/tag/${release.tag_name}` };
   }
   return best;
 }
