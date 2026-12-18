@@ -256,6 +256,7 @@ interface SpendPayload {
   budgetsConfig: { total: number; services: Record<string, number> };
   rates: Record<string, number>;                     // Kč za 1 jednotku měny
   rateInfo: { source: 'cnb' | 'manual' | 'default'; date: string | null /* RRRR-MM-DD lístku ČNB */; live: object | null };
+  // Dodavatelské denní částky si drží zlomky centu až do součtu a převodu měny.
   // Automatické položky Admin API sečtené po měsíci a službě (jen měsíce z `months`), seřazené od
   // nejnovějšího. Dny jsou UTC dny dodavatele. Součet `converted` za měsíc = `month.auto`.
   automatic: Array<{ month: string; service: string; kind: 'api'; currency: string; amount: number; converted: number /* v `currency` aplikace */; days: number; from: string; to: string;
