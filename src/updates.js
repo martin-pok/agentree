@@ -70,8 +70,10 @@ function newestPreviewRelease(payload, version, target) {
   if (!Array.isArray(payload)) return null;
   const published = payload.filter((r) => r && r.draft === false && parseVersion(r.tag_name));
   published.sort((a, b) => compareVersions(b.tag_name, a.tag_name));
-  const latest = published[0];
-  return latest ? validRelease(latest, version, target, true) : { latestVersion: version, asset: null };
+  const candidates = published.map((entry) => validRelease(entry, version, target, true));
+  // An incomplete release for another platform must not hide an eligible preview.
+  // Keep the latest version for the unsupported message if nothing can be installed.
+  return candidates.find((candidate) => candidate?.asset) || candidates[0] || { latestVersion: version, asset: null };
 }
 
 async function streamVerifiedPackage(response, expected, temporaryFile, onProgress = () => {}) {
