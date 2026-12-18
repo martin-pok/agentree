@@ -2,6 +2,9 @@
 
 ## Nevydáno
 
+- Přehled funguje i tehdy, když počítač nedokáže zjistit síťová rozhraní. Vzdálený přístup zůstane nedostupný.
+- Drobné náklady z Admin API se započítají do měsíční útraty i tehdy, když jednotlivý den stojí méně než cent.
+
 - Klávesa Escape zavře vysvětlivku u příkazu i tehdy, když fokus zůstává jinde.
 
 ## 0.47.7 – 2026-11-15 · Plastičtí roboti

@@ -12,6 +12,7 @@ import {
   openAILineItemModel,
   createCloudBillingConnector,
 } from '../src/connectors/cloud-billing.js';
+import { autoMonthly, monthlyTotals } from '../src/spend.js';
 
 // Testovací tajný klíč – nikdy se nesmí objevit v žádném výstupu konektoru (stav, detail chyby, útrata, tokeny).
 const OPENAI_KEY = 'sk-tajny-openai-klic-nikdy-nezverejnit';
@@ -537,4 +538,25 @@ test('Konektor: selhání spotřeby = tokens null u modelů (náklady zůstávaj
   fail = true;
   await c2.scan();
   assert.deepEqual(c2.modelEntries(), [], 'staré modely nesmí po chybě zůstat jako aktuální');
+});
+
+test('Konektor zachová zlomky centu do součtu a převodu měny', async () => {
+  const connector = createCloudBillingConnector(fakeCtx({ 'openai-admin': OPENAI_KEY }), {
+    async fetchImpl(url) {
+      return Response.json({ data: url.pathname.endsWith('/costs')
+        ? [1, 2, 3].map(d => ({ start_time: Date.UTC(2026, 9, d) / 1000,
+          results: [{ amount: { value: 0.004, currency: 'usd' }, line_item: 'gpt-6-mini, input_tokens' }] }))
+        : [] });
+    },
+  });
+  await connector.scan();
+  const entries = connector.autoEntries();
+  const amounts = entries.map(e => e.amount);
+  assert.deepEqual(amounts, [0.004, 0.004, 0.004]);
+  assert.equal(amounts.reduce((sum, amount) => sum + amount, 0), 0.012);
+  const spend = { currency: 'CZK', rates: { USD: 25 }, ledger: [] };
+  assert.equal(monthlyTotals(spend, ['2026-10'], entries)[0].total, 0.30);
+  const [detail] = autoMonthly(entries, ['2026-10'], spend);
+  assert.equal(detail.amount, 0.01);
+  assert.equal(detail.converted, 0.30);
 });
