@@ -4,6 +4,22 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
+    version: '0.47.8', date: '2026-12-15', title: 'Pomocní agenti a úlohy Codexu',
+    items: [
+      'U agenta vidíš jeho pomocné agenty a stav každého z nich. Když tě potřebuje vnořený pomocník, ukáže se to na nadřazeném agentovi.',
+      'Místní Codex ukazuje své úlohy v terminálu: běží, hotovo, nebo selhalo.',
+      'Známé příkazy agenta vysvětlí krátká věta. Escape vysvětlivku zavře.',
+    ],
+    en: {
+      title: 'Helper agents and Codex tasks',
+      items: [
+        'An agent now shows its helper agents and the status of each one. When a nested helper needs you, it shows on the parent agent.',
+        'Local Codex shows its terminal tasks: running, done or failed.',
+        'Known agent commands are explained in one short sentence. Escape closes the explanation.',
+      ],
+    },
+  },
+  {
     version: '0.47.7', date: '2026-11-15', title: 'Plastičtí roboti',
     items: ['Roboti se otáčejí jako plná tělesa s hloubkou: obličej je součástí hlavy, ruce i uši zůstávají vidět a stínování je plynulé.'],
     en: { title: 'Sculpted robots', items: ['Robots now turn as solid bodies with depth: the face is part of the head, arms and ears stay visible and the shading is smooth.'] },
