@@ -543,6 +543,7 @@ export default {
   "Port {0} už někdo obsadil.": "Port {0} is already in use.",
   "Nepodařilo se otevřít přístup: {0}": "Couldn’t open access: {0}",
   "Spojení se přerušilo: {0}": "The connection dropped: {0}",
+  "Síťová rozhraní se nepodařilo zjistit.": "Couldn’t read network interfaces.",
   "{0} není v žádné místní síti.": "{0} isn’t on a local network.",
 
   // src/launch-agent.js

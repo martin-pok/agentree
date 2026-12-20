@@ -1,4 +1,4 @@
-import { DAY, round2 } from '../util.js';
+import { DAY } from '../util.js';
 import { ui } from '../texty.js';
 import { VERSION } from '../config.js';
 
@@ -346,7 +346,7 @@ export function createCloudBillingConnector(ctx, { fetchImpl = globalThis.fetch 
       const out = [];
       for (const [id, service] of [['openai-admin', 'openai-api'], ['anthropic-admin', 'anthropic-api']]) {
         for (const [date, amount] of Object.entries(state[id].daily)) {
-          if (amount > 0) out.push({ id: `auto:${id}:${date}`, service, kind: 'api', amount: round2(amount), currency: 'USD', date, recurring: null, note: 'Admin API', auto: true });
+          if (amount > 0) out.push({ id: `auto:${id}:${date}`, service, kind: 'api', amount, currency: 'USD', date, recurring: null, note: 'Admin API', auto: true });
         }
       }
       return out;

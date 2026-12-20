@@ -99,8 +99,11 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
   const devices = () => datastore.data.lanDevices;
   const lanOn = () => Boolean(datastore.data.settings.lanAccess);
   const tailscaleOn = () => Boolean(datastore.data.settings.tailscaleAccess);
+  const readInterfaces = () => {
+    try { return interfaces() || null; } catch { return null; }
+  };
   // A CGNAT address alone is not proof of membership in this tailnet.
-  const verifiedTailscaleAddresses = () => tailscaleAddresses(interfaces()).filter((a) => !tailscaleIps || tailscaleIps().includes(a));
+  const verifiedTailscaleAddresses = (snapshot) => tailscaleAddresses(snapshot || {}).filter((a) => !tailscaleIps || tailscaleIps().includes(a));
   const closeServer = (s) => new Promise((resolve) => {
     s.close(resolve);
     s.closeAllConnections(); // includes active SSE; close() alone waits forever for it
@@ -108,18 +111,19 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
 
   // Adresy, na kterých má Agenteeq naslouchat kromě 127.0.0.1. Vychází výhradně ze zapnutých
   // přepínačů: vypnutý přepínač znamená, že listener na té cestě vůbec nevznikne.
-  function bindAddresses() {
+  function bindAddresses(snapshot) {
     const out = [];
-    if (lanOn()) out.push(...lanAddresses(interfaces()));
-    if (tailscaleOn()) out.push(...verifiedTailscaleAddresses());
+    if (lanOn()) out.push(...lanAddresses(snapshot || {}));
+    if (tailscaleOn()) out.push(...verifiedTailscaleAddresses(snapshot));
     return [...new Set(out)];
   }
 
   // Hodnoty hlavičky Host, které smí projít (ochrana proti DNS rebindingu). Kromě adres je to
   // u Tailscale i jméno v MagicDNS – bez něj by adresa mac.tailnet.ts.net skončila na 403.
   function hosts() {
-    const out = bindAddresses();
-    if (tailscaleOn()) {
+    const snapshot = readInterfaces();
+    const out = bindAddresses(snapshot);
+    if (snapshot && tailscaleOn()) {
       const name = magicDnsName(tailscaleName());
       if (name) out.push(name);
     }
@@ -138,9 +142,10 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
 
   function status(now = Date.now()) {
     prune(now);
-    const addresses = lanAddresses(interfaces());
-    const tsAddresses = verifiedTailscaleAddresses();
-    const tsName = magicDnsName(tailscaleName());
+    const snapshot = readInterfaces();
+    const addresses = lanAddresses(snapshot || {});
+    const tsAddresses = verifiedTailscaleAddresses(snapshot);
+    const tsName = snapshot ? magicDnsName(tailscaleName()) : '';
     // Port bereme z běžícího listeneru – hlavní server mohl dostat jiný než z konfigurace.
     const port = [...servers.values()][0]?.address()?.port || boundPort || config.port;
     // Adresa pro Tailscale: přednost má jméno v MagicDNS (zapamatovatelné a přežije změnu IP),
@@ -149,7 +154,7 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
     return {
       enabled: lanOn(),
       listening: addresses.some((a) => servers.has(a)),
-      error: lanOn() ? (errors.get('lan') || firstError(addresses)) : '',
+      error: lanOn() ? (!snapshot ? ui('Síťová rozhraní se nepodařilo zjistit.') : addresses.length ? firstError(addresses) : errors.get('lan') || '') : '',
       port,
       addresses,
       url: addresses.length ? `http://${addresses[0]}:${port}` : '',
@@ -157,7 +162,7 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
         enabled: tailscaleOn(),
         available: tsAddresses.length > 0,
         listening: tsAddresses.some((a) => servers.has(a)),
-        error: tailscaleOn() ? (tsAddresses.length ? firstError(tsAddresses) : ui('Tailscale na {0} neběží nebo nejsi přihlášený.', POCITAC.tomto)) : '',
+        error: tailscaleOn() ? (!snapshot ? ui('Síťová rozhraní se nepodařilo zjistit.') : tsAddresses.length ? firstError(tsAddresses) : ui('Tailscale na {0} neběží nebo nejsi přihlášený.', POCITAC.tomto)) : '',
         addresses: tsAddresses,
         name: tsName,
         url: tsHost ? `http://${tsHost}:${port}` : '',
@@ -264,14 +269,15 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
   async function reconcile(requestHandler, port = config.port) {
     if (requestHandler) handler = requestHandler;
     boundPort = port;
-    const want = handler ? bindAddresses() : [];
+    const snapshot = readInterfaces();
+    const want = handler ? bindAddresses(snapshot) : [];
     for (const [address, s] of [...servers]) {
       if (want.includes(address)) continue;
       servers.delete(address);
       await closeServer(s);
     }
     for (const address of [...errors.keys()]) if (!want.includes(address)) errors.delete(address);
-    if (lanOn() && !lanAddresses(interfaces()).length) errors.set('lan', ui('{0} není v žádné místní síti.', POCITAC.Tento));
+    if (lanOn() && snapshot && !lanAddresses(snapshot).length) errors.set('lan', ui('{0} není v žádné místní síti.', POCITAC.Tento));
     else errors.delete('lan');
     await Promise.all(want.filter((a) => !servers.has(a)).map((a) => open(a, port)));
     const s = status();
