@@ -7,6 +7,13 @@ Aktualizace v aplikaci mají dva explicitní kanály. Nastavení se ukládá lok
 | Stabilní | `GET /repos/martin-pok/agentree/releases/latest` | Pouze stabilní vydání GitHub, bez prerelease a konceptů |
 | Preview | `GET /repos/martin-pok/agentree/releases?per_page=30` | Poslední veřejně vydanou sémantickou verzi, včetně prerelease, pokud je novější než nainstalovaná |
 
+## Názvy a přechod na agenteeq
+
+- Produkt, balíčky a veřejné release názvy používají **Agenteeq**. V repozitáři drž stejné číslo `X.Y.Z` v `package.json`, manifestu rozšíření a zápisu verze. GitHub tag má formát `vX.Y.Z`. Stabilní a veřejné Preview určuje stav skutečného GitHub Release, nikoli číslo ve větvi `main`.
+- Při přejmenování GitHub repozitáře ponech stejný repozitář a jeho ID `1364912920`. Projekt Vercel `agentree` a alias `agentree-fawn.vercel.app` jsou nasazovací názvy; změna repozitáře je sama nemění. Ověř nové Git Preview a dostupnost stávající produkční adresy.
+- Vydané desktopové verze včetně Preview `0.47.6` vyžadují přesnou adresu přílohy pod `martin-pok/agentree`. Běžné přesměrování GitHubu starému updateru nestačí, pokud metadata uvádějí nový název. Před finálním přejmenováním vydej kompatibilní sestavení pod původní adresou, ověř upgrade z vydaného Preview i Stable a uživatele starších verzí vybav ruční instalační cestou.
+- Přechodový updater, webové Preview a terminálový instalátor dovolují pouze přesnou adresu přílohy pod jedním ze dvou názvů stejného repozitáře. Původní jméno po přejmenování neobsazuj jiným repozitářem.
+
 ## Od zeleného CI k připravenému instalačnímu balíčku
 
 Workflow `.github/workflows/prepare-preview-draft.yml` („Připravit vydání“) se spouští **jen ručně**, když se vydání opravdu chystá (rozhodnutí vlastníka 20. 10. 2026: po merge do `main` už žádný Draft sám nevzniká). Ověří, že na aktuálním `main` prošly kompletní Testy, a dále přesné SHA zdroje, verzi `package.json`, verzi Chrome manifestu a existenci odpovídajícího `CHANGELOG.md` / „Co je nového“. Jen pokud se verze ještě netagovala, odešle existujícímu `release.yml` požadavek sestavit **neveřejný Draft** z tohoto SHA. Po auditu příloh se Draft hned zveřejní (`publish.yml`), nebo ho nahradí novější; starší nezveřejněné Drafty maže `prune-drafts.yml`.

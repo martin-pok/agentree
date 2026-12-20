@@ -24,6 +24,7 @@ set -euo pipefail
 REPO="martin-pok/agentree"
 API_URL="https://api.github.com/repos/${REPO}/releases/latest"
 DOWNLOAD_PREFIX="https://github.com/${REPO}/releases/download/"
+RENAMED_DOWNLOAD_PREFIX="https://github.com/martin-pok/agenteeq/releases/download/"
 APP_NAME="Agenteeq.app"
 BUNDLE_ID="cz.agenteeq.desktop"
 MIN_MACOS=14
@@ -104,13 +105,14 @@ function run(argv) {
   for (var i = 0; i < assets.length; i++) if (assets[i] && assets[i].name === name) asset = assets[i];
   if (!asset) return "error\tasset\t" + name;
   var url = String(asset.browser_download_url || "");
-  if (url !== argv[2] + tag + "/" + name) return "error\turl\t" + name;
+  var assetPath = tag + "/" + name;
+  if (url !== argv[2] + assetPath && url !== argv[3] + assetPath) return "error\turl\t" + name;
   var size = Number(asset.size);
-  if (!(size >= 1 && size <= Number(argv[3]) && Math.floor(size) === size)) return "error\tsize\t" + name;
+  if (!(size >= 1 && size <= Number(argv[4]) && Math.floor(size) === size)) return "error\tsize\t" + name;
   var m = /^sha256:([0-9a-f]{64})$/.exec(typeof asset.digest === "string" ? asset.digest : "");
   if (!m) return "error\tdigest\t" + name;
   return ["ok", version, name, String(size), m[1], url].join("\t");
-}' "$1" "$2" "$DOWNLOAD_PREFIX" "$MAX_BYTES" </dev/null
+}' "$1" "$2" "$DOWNLOAD_PREFIX" "$RENAMED_DOWNLOAD_PREFIX" "$MAX_BYTES" </dev/null
 }
 
 # Compare numeric SemVer (X.Y.Z) without floating point or shell integer overflow.
@@ -220,7 +222,7 @@ main() {
               "GitHub's release response looks unexpected (${version:-empty}). Nothing was changed." ;;
     esac
   fi
-  case "$url" in "$DOWNLOAD_PREFIX"*) ;; *) fail "Adresa balíčku nevede na GitHub. Nic se nezměnilo." "The package URL doesn't point to GitHub. Nothing was changed." ;; esac
+  case "$url" in "$DOWNLOAD_PREFIX"*|"$RENAMED_DOWNLOAD_PREFIX"*) ;; *) fail "Adresa balíčku nevede na GitHub. Nic se nezměnilo." "The package URL doesn't point to GitHub. Nothing was changed." ;; esac
 
   # Stable installer must NEVER silently replace a newer Preview installation.
   # Published stable Latest may be older than a Preview already installed on this Mac.

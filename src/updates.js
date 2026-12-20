@@ -9,6 +9,7 @@ import { ARCHITECTURE, PLATFORM } from './platform.js';
 // nepřicházejí z prohlížeče; odpověď GitHubu je navíc tvarově ověřená dřív, než se ukáže v UI.
 export const RELEASE_URL = 'https://api.github.com/repos/martin-pok/agentree/releases/latest';
 export const PREVIEW_RELEASES_URL = 'https://api.github.com/repos/martin-pok/agentree/releases?per_page=30';
+const RELEASE_REPOSITORIES = ['martin-pok/agentree', 'martin-pok/agenteeq'];
 const SEMVER = /^(?:v)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const MAX_PACKAGE_BYTES = 500 * 1024 * 1024;
 // GitHub u každé přílohy vydání zveřejňuje otisk obsahu. Balíček bez něj se nestahuje.
@@ -54,7 +55,8 @@ function validRelease(payload, version, target, allowPreview = false) {
   if (compareVersions(latestVersion, version) !== 1) return { latestVersion: parseVersion(latestVersion) ? latestVersion : '', asset: null };
   const wanted = assetName(latestVersion, target);
   const asset = Array.isArray(payload.assets)
-    ? payload.assets.find((item) => item && item.name === wanted && item.browser_download_url === `https://github.com/martin-pok/agentree/releases/download/v${latestVersion}/${wanted}`)
+    ? payload.assets.find((item) => item?.name === wanted && RELEASE_REPOSITORIES.some((repo) =>
+        item.browser_download_url === `https://github.com/${repo}/releases/download/v${latestVersion}/${wanted}`))
     : null;
   if (!asset) return { latestVersion, asset: null };
   const size = Number(asset.size);
