@@ -68,6 +68,8 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 ## Právě teď — 0.46.89 Preview vydané, dál spolehlivost detekce
 
+**Kandidát v0.47.9 Preview:** aktualizace přežijí přejmenování projektu (#437); vydat před přejmenováním repozitáře.
+
 **v0.47.8 Stable (Latest) – kanál Stable i 0.47.8 Preview, zveřejněno 20. 12. 2026, audit příloh prošel:** pomocní agenti a jejich stav, úlohy Codexu na pozadí, srozumitelná aktivita, aktualizace Preview najde nejnovější balíček; obsahuje i nevydanou 0.47.7 (plastičtí roboti).
 
 **v0.47.6 Preview (zveřejněno 15. 11. 2026, build 43718588757, 8 příloh se SHA-256 ověřením):** webový chat se změněným ID nezůstane viset; plynulá prohlídka; řazení agentů; okno upozornění.

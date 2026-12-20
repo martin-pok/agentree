@@ -4,6 +4,11 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
+    version: '0.47.9', date: '2026-12-20', title: 'Aktualizace připravené na nové jméno',
+    items: ['Aktualizace fungují dál i po přejmenování projektu – balíček se ověřuje stejně přísně (jméno, verze, velikost a otisk).'],
+    en: { title: 'Updates ready for the new name', items: ['Updates keep working after the project is renamed – each package is still verified just as strictly (name, version, size and fingerprint).'] },
+  },
+  {
     version: '0.47.8', date: '2026-12-15', title: 'Pomocní agenti a úlohy Codexu',
     items: [
       'U agenta vidíš jeho pomocné agenty a stav každého z nich. Když tě potřebuje vnořený pomocník, ukáže se to na nadřazeném agentovi.',
