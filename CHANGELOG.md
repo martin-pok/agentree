@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.9 – 2026-12-20 · Aktualizace připravené na nové jméno
+
+- **Aktualizace přežijí přejmenování projektu:** aplikace, náhled stažení i instalační skript přijmou balíček z původní i z budoucí adresy repozitáře. Kontrola jména souboru, verze, velikosti a otisku SHA-256 zůstává stejně přísná. Díky tomu se po přejmenování nepřeruší automatické aktualizace.
+
 ## 0.47.8 – 2026-12-19 · Pomocní agenti, úlohy Codexu a srozumitelná aktivita
 
 Vydání obsahuje i dosud nevydanou 0.47.7 (plastičtí roboti).
