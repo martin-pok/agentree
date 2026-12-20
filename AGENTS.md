@@ -11,6 +11,33 @@ Tento soubor je závazný pro každého, kdo mění kód: člověka, Claude Code
 - **Kvalita před marketingem.** Minimalizuj změny, drž zdrojově jednotné komponenty a čistý kód, doplň test podle druhu chyby, spusť relevantní QA a propoj výsledek s commitem/PR. Před zveřejněním dodrž `docs/RELEASE-READINESS.md`.
 - **Neukládej osobní nebo citlivé informace do veřejných souborů.** Repo zachovává produktová rozhodnutí, nikoli osobní paměť, přístupové klíče nebo soukromý obsah konverzací.
 
+## 0. Provoz: vydání, distribuce a stav ekosystému (závazné, vlastník 20. 12. 2026)
+
+Vlastník je product owner a **nové změny zkouší sám na svém Macu (Apple Silicon) z kanálu Preview** přímo v aplikaci. Změna, která je jen v `main`, pro něj neexistuje. Incident: od 15. 11. do 20. 12. 2026 nevyšlo žádné vydání, `main` měl dvě nevydané verze (0.47.7, 0.47.8) a vlastník v aplikaci viděl jen staré verze. Stable Latest navíc stál na v0.46.58 z 22. 10. Tohle se nesmí opakovat.
+
+**Na začátku každé session (před plánováním) zjisti skutečný stav, ne z paměti:**
+1. `git fetch` a `gh api repos/martin-pok/agentree/pulls?state=open` – včetně draftů jiných agentů (Codex). Zastaralý draft aktualizuj na `main`, otestuj, otevři a dotáhni.
+2. Verze v `package.json` proti vydáním: `gh api repos/martin-pok/agentree/releases?per_page=5` a `.../releases/latest`. Když je verze v `main` vyšší než poslední zveřejněné vydání, **vydání je první úkol**.
+3. CI na `main` (workflow Testy) a „Udržet aktivní Supabase“. Červený keepalive = projekt Supabase je pozastavený a přihlášení i synchronizace v aplikaci nefungují (incident 7.–15. 12. 2026). Obnov ho (Supabase MCP `restore_project`, projekt `quxfenxxdcafcuptucnn`) a ověř další běh keepalive.
+4. Veřejná verze rozšíření v Chrome Web Store (položka `hocghhpigfilngdajmafkdcljdedanch`).
+
+V cloudové session funguje jen `gh api` (REST). `gh pr`, `gh release` a další porcelain příkazy GitHub tady odmítá.
+
+**Sloučení:** PR, který projde CI, se slučuje hned (pokyn vlastníka). Nic nenechávat viset: ani zelený PR, ani rozpracovaný draft, ani nevydanou verzi.
+
+**Vydání – po každé sloučené změně, kterou uživatel uvidí, ve stejné session:**
+1. Zvednout verzi v `package.json` i `extension/manifest.json`, přidat `## X.Y.Z – datum` do `CHANGELOG.md`, záznam do `public/js/whats-new-data.js` (CZ i EN, stejný počet bodů) a zmínku do README, `docs/ROADMAP.md` a `docs/RELEASE-READINESS.md` (hlídá `test/dokumentace.test.mjs`). PR → zelené CI → sloučit.
+2. Po zelených Testech na přesném commitu `main` spustit **Actions → „Připravit vydání“** (`prepare-preview-draft.yml`, dispatch na `main`). Ten spustí `release.yml`, který sestaví neveřejný koncept s 8 přílohami (Mac DMG a ZIP, Windows ZIP, ZIP rozšíření, `SHA256SUMS.txt`).
+3. Audit skutečných bajtů: `audit-release-draft.yml` (spouští se sám, jinak dispatch s `tag`). Kontrolní součty musí sedět.
+4. Zveřejnit přes `publish.yml` (`tag`, `channel`). **Kanál Preview** je pro vlastníka: vybírá nejvyšší zveřejněnou verzi včetně Stable. **Stable** mění `/releases/latest`, ze kterého čte výchozí kanál aplikace i odkaz ke stažení na webu (`confirm_stable: true`). Stable nesmí zastarat: když vlastník do týdne nenahlásí chybu v Preview, povýšit na Stable. Zveřejnění je krok ven a v cloudové session ho vlastník schvaluje, takže si o něj řekni hned, nečekej.
+5. Ověřit kódem `src/updates.js` nad skutečnými daty vydání (přes `gh api`, ne neautentizovaný `fetch`, který narazí na limit), že kanál Stable i Preview nabídne novou verzi pro `darwin/arm64` i `win32/x64`.
+
+**Rozšíření pro Chrome má dvě cesty:**
+- **Rozbalené z aplikace:** aplikace při každé aktualizaci zkopíruje rozšíření své verze do datové složky (`src/extension-install.js`). Kdo ho má v Chromu načtené, dostane novou verzi s aplikací po „Znovu načíst“ v `chrome://extensions`. Pro vlastníka je to nejrychlejší cesta.
+- **Chrome Web Store:** `chrome-web-store.yml` se spouští po zveřejnění a potřebuje repozitářové Actions secrets `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` a `CWS_REFRESH_TOKEN` (postup v `docs/CHROME-WEB-STORE.md`). Stav 20. 12. 2026: workflow je pořád dostává prázdné, obchod nabízí 0.46.55. Dokud to tak je, ZIP rozšíření z vydání nahrává vlastník ručně v Developer Dashboardu. Úspěch workflow ani existence ZIPu ještě neznamená aktualizovaný obchod: ověř to na veřejné kartě.
+
+Nikdy nezaměňuj „sloučeno“, „sestaveno (koncept)“, „zveřejněno“ a „nainstalováno na zařízení“. Vlastníkovi vždy řekni, které z toho platí.
+
 ## 1. Poslání a principy produktu
 
 Agenteeq ukazuje **v reálném čase a na jednom místě** všechny AI agenty, kteří pro uživatele pracují, a upozorní ho ve chvíli, kdy je potřeba jeho rozhodnutí.
