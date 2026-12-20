@@ -4,6 +4,7 @@ Závazná pravidla projektu jsou v [AGENTS.md](AGENTS.md) – přečti je celé 
 
 Nejdůležitější:
 
+- **Vydávání je součást práce** (AGENTS.md §0): sloučená změna, kterou uživatel uvidí, musí ve stejné session dojít až do zveřejněného vydání. Vlastník ji zkouší z kanálu Preview v aplikaci. Na začátku session zkontroluj otevřené PR, poslední vydání proti verzi v `package.json`, CI na `main` a keepalive Supabase. Zelený PR hned sluč.
 - `npm test` a `npm run check` musí projít; UI změny ověř v prohlížeči (1440 px + 375 px, čistá konzole).
 - Změna vzhledu = i `npm run qa:contrast` (WCAG 2.2 AA měřené na vykreslené ploše: aplikace, web, rozšíření).
 - Tlačítka a vše, na co se klepe a má jeden řádek, jsou kapsle (`--r-full`) ve všech produktech; výšky 32/40/48 px,
