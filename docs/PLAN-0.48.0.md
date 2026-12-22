@@ -8,7 +8,7 @@
 - [x] Codex Cloud hlásí skutečný důvod, když seznam úloh není dostupný, a dokončenou úlohu jako hotovou (0.47.10).
 - [ ] Každý konektor má test pro všechny stavy: pracuje, čeká na tebe, hotovo, selhalo, limit, nezjištěno.
 - [ ] Zastaralý údaj je vždy označený časem; výpadek zdroje se nikdy neukáže jako „nic neběží“.
-- [ ] Tatáž konverzace viděná ze dvou zdrojů (místní, cloud, web) je v seznamu jednou.
+- [x] Tatáž konverzace viděná ze dvou zdrojů (místní, cloud, web) je v seznamu jednou.
 
 ### 2. Jedním klikem na správné místo
 - [x] Přepnutí do aplikace, ve které agent běží; v Terminálu a iTermu do panelu (0.47.10, Beta).

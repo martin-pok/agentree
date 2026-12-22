@@ -479,9 +479,9 @@ export function createClaudeDesktopCodeConnector({ config, store, claudeCloud = 
   };
   // Po dočtení starších přepisů (události během něj jdou tiše) se duplicity zkontrolují znovu.
   store.on?.('resync', () => zpracuj());
-  store.on?.('session', (v) => {
-    const s = v?.connector === 'claude-code' ? store.get(v.id) : null;
-    if (s?.bridgeId && store.get(`claude-desktop-code:${s.bridgeId}`)) odeberDuplikat(s.bridgeId);
+  store.on?.('bridge', (remote) => {
+    odeberDuplikat(remote);
+    if (store.get(webIdClaudeCode(remote))) store.remove(webIdClaudeCode(remote));
   });
 
   function zpracuj() {

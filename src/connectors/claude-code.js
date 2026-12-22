@@ -672,6 +672,11 @@ export function createClaudeCodeConnector(ctx) {
     f.size = stat.size;
     f.mtimeMs = stat.mtimeMs;
     store.commit(s);
+    // Připojení k Remote Control nemění nic, co je v souhrnu vidět, takže `session` by nepřišla.
+    if (s.bridgeId && s.bridgeId !== s.bridgeOhlaseny) {
+      s.bridgeOhlaseny = s.bridgeId;
+      store.emit?.('bridge', s.bridgeId);
+    }
     bindFileAccount(file, f);
   }
 

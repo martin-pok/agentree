@@ -2,6 +2,7 @@ import path from 'node:path';
 import { run, toTs, clip, MIN } from '../util.js';
 import { touch } from '../model.js';
 import { ui } from '../texty.js';
+import { webIdCodexCloud, kartaZWebu } from './web.js';
 
 const TASK_ID = /^[A-Za-z0-9_][\w.-]{0,199}$/;
 const ACTIVE = new Set(['pending', 'queued', 'running', 'in_progress', 'processing', 'working', 'started']);
@@ -100,6 +101,13 @@ export function createCodexCloudConnector({ store, config, bin = () => null,
       ? { at: task.updatedAt || now, text: ui('Codex Cloud hlásí selhání úlohy.') } : null;
     if (task.done) s.turns = Math.max(s.turns, 1);
     touch(s, task.updatedAt || task.createdAt || now);
+    // Karta otevřená dřív, než úlohu vrátil Codex: převede se sem, ať je agent v přehledu jeden.
+    const web = store.get(webIdCodexCloud(task.id));
+    if (web) {
+      s.karta = kartaZWebu(web);
+      if (s.karta.lastAt) touch(s, s.karta.lastAt);
+      store.remove(web.id);
+    }
     store.commit(s, now);
     const accountId = ucetDomova(home);
     if (accountId && s.accountBinding?.accountId !== accountId) store.bindAccount(s.id, { accountId, source: 'codex-cloud-home', observedAt: now, verified: true });

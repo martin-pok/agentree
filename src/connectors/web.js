@@ -165,6 +165,9 @@ export function applyWebPayload(s, v, now = Date.now()) {
 export const KARTA_STALE_MS = 150e3;
 export const dvojceClaudeCode = (site, conversationId) =>
   site === 'claude-code-web' && /^session_[A-Za-z0-9]{8,80}$/.test(conversationId) ? `claude-desktop-code:${conversationId}` : null;
+// Totéž u Codexu: cloudová úloha čtená přes Codex CLI (codex-cloud.js) a táž úloha otevřená v kartě.
+export const dvojceCodexCloud = (site, conversationId) => site === 'codex-web' ? `codex-cloud:${conversationId}` : null;
+export const webIdCodexCloud = (taskId) => `web:codex-web:${taskId}`;
 export const webIdClaudeCode = (remoteId) => `web:claude-code-web:${remoteId}`;
 
 export function applyKarta(s, v, now = Date.now()) {
@@ -233,7 +236,15 @@ export function createWebConnector(ctx) {
       const site = WEB_SITES[v.site];
       const id = `web:${v.site}:${v.conversationId}`;
       const nahrazovany = nahrazovanyZaznam(v, now);
-      const dvojce = store.get(dvojceClaudeCode(v.site, v.conversationId));
+      // Konverzace Claude Code z tohoto počítače otevřená v prohlížeči (Remote Control): přepis na disku
+      // ví o běhu víc než karta, takže karta jen nesmí přidat druhého agenta.
+      const mistni = v.site === 'claude-code-web' ? [...store.sessions.values()].find((x) => x.connector === 'claude-code' && x.bridgeId === v.conversationId) : null;
+      if (mistni) {
+        for (const stare of [id, nahrazovany?.id]) if (stare && store.get(stare)) store.remove(stare);
+        lastSeen.set(v.site, now);
+        return { ok: true, id: mistni.id };
+      }
+      const dvojce = store.get(dvojceClaudeCode(v.site, v.conversationId)) || store.get(dvojceCodexCloud(v.site, v.conversationId));
       if (dvojce) {
         for (const stare of [id, nahrazovany?.id]) if (stare && store.get(stare)) store.remove(stare);
         applyKarta(dvojce, v, now);
