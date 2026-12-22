@@ -5,7 +5,7 @@ import { DEFAULT_SPEND } from './spend.js';
 import { normalizeProjects } from './projects.js';
 import { ui } from './texty.js';
 import { VYCHOZI_TICHO, normalizujTicho } from './nocni-ticho.js';
-import { normalizeObservedAccounts } from './provider-accounts.js';
+import { normalizeObservedAccounts, normalizeProfileAccounts } from './provider-accounts.js';
 
 export const DEFAULT_SETTINGS = {
   onboardingDismissed: false,
@@ -242,6 +242,7 @@ function normalizeDataInner(raw) {
     alertKeys: d.alertKeys && typeof d.alertKeys === 'object' ? d.alertKeys : {},
     credits: d.credits && typeof d.credits === 'object' ? d.credits : {},
     providerAccounts: normalizeObservedAccounts(d.providerAccounts),
+    profileAccounts: normalizeProfileAccounts(d.profileAccounts),
     nastroje: normalizeNastroje(d.nastroje),
     push: normalizePush(d.push),
     // Spárované telefony: v datech leží jen hash tokenu, nikdy použitelný token.

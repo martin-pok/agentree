@@ -31,13 +31,15 @@ export function sessionAccountBinding({ sessionId, accountId, provider, source, 
 
 // Only an authenticated account associated with the exact transcript root may be used.
 // A prefix such as /profiles/one must not match /profiles/one-evil.
-export function verifiedProfileForTranscript(file, profiles = []) {
+// `at` = poslední aktivita konverzace: profil s obdobím (`od`–`do`, viz zapisUcetProfilu) platí jen v něm.
+export function verifiedProfileForTranscript(file, profiles = [], at = null) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) return null;
   const normalized = path.resolve(file);
   const matches = profiles.filter((profile) => validAccountId(profile?.accountId)
     && typeof profile?.root === 'string' && path.isAbsolute(profile.root)
     && normalized.startsWith(path.resolve(profile.root) + path.sep)
-    && Number.isSafeInteger(profile.observedAt) && profile.observedAt > 0);
+    && Number.isSafeInteger(profile.observedAt) && profile.observedAt > 0
+    && (at === null || (at >= (profile.od ?? 0) && at <= (profile.do ?? Infinity))));
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -136,4 +138,22 @@ export function observeAccount(history, account) {
   if (!account?.id) return history;
   return normalizeObservedAccounts([...history.filter((x) => x.id !== account.id),
     { id: account.id, provider: account.provider, service: account.service, plan: account.plan, seenAt: account.observedAt }]);
+}
+
+/**
+ * Historie účtů jednoho profilu: [{ root, accountId, od, do }], `do` = kdy byl účet naposledy ověřen.
+ * V témže profilu se dá odhlásit a přihlásit jiným účtem; konverzace vedené pod předchozím účtem
+ * mu zůstanou. Mezi posledním ověřením starého a prvním ověřením nového účtu se neví, čí byla.
+ * První účet, který Agenteeq v profilu vidí, platí i zpětně – o dřívějším nemá žádnou stopu.
+ */
+export function normalizeProfileAccounts(input) {
+  if (!Array.isArray(input)) return [];
+  return input.filter((x) => x && typeof x.root === 'string' && x.root.length <= 1024 && path.isAbsolute(x.root)
+    && validAccountId(x.accountId) && Number.isSafeInteger(x.od) && x.od >= 0 && Number.isSafeInteger(x.do) && x.do >= x.od)
+    .slice(-96).map(({ root, accountId, od, do: konec }) => ({ root, accountId, od, do: konec }));
+}
+export function zapisUcetProfilu(historie, { root, accountId, at }) {
+  const posledni = historie.filter((x) => x.root === root).at(-1);
+  if (posledni?.accountId === accountId) return historie.map((x) => (x === posledni ? { ...x, do: Math.max(x.do, at) } : x));
+  return normalizeProfileAccounts([...historie, { root, accountId, od: posledni ? at : 0, do: at }]);
 }

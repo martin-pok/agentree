@@ -16,7 +16,7 @@ import { createSecrets } from './secrets.js';
 import { spendSummary, spendCsv, SERVICES, KINDS, CURRENCIES, convert, monthKey } from './spend.js';
 import { createRateFeed, rateInfo } from './rates.js';
 import { readClaudeAccount, claudePlanFromAccount, describePlan, subscriptionPortfolio } from './subscriptions.js';
-import { claudeIdentity, observeAccount, readCodexAccount } from './provider-accounts.js';
+import { claudeIdentity, observeAccount, readCodexAccount, zapisUcetProfilu } from './provider-accounts.js';
 import { createClaudeProfily } from './claude-profil.js';
 import { claudeSettingsPath, hookHeadersPath, hooksStatus } from './hooks-installer.js';
 import { run, debounce, clip, uid, HOUR } from './util.js';
@@ -542,7 +542,16 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
       if (home === config.sourceHome) for (const root of korenyClaudeCode({ home: config.sourceHome })) prirad(root, accountId);
       else prirad(path.join(home, 'projects'), accountId);
     }
-    const roots = [...vlastnik].filter(([, accountId]) => accountId).map(([root, accountId]) => ({ root, accountId, observedAt }));
+    const drive = datastore.data.profileAccounts || [];
+    let ucty = drive;
+    for (const [root, accountId] of vlastnik) if (accountId) ucty = zapisUcetProfilu(ucty, { root, accountId, at: observedAt });
+    if (ucty !== drive) {
+      datastore.data.profileAccounts = ucty;
+      datastore.save();
+    }
+    // Právě ověřený účet platí bez konce, dřívější jen do svého posledního ověření. Kořen se sporem se nečte.
+    const roots = ucty.filter((x) => vlastnik.get(x.root) !== null).map((x) => ({ ...x, observedAt,
+      do: x.do === observedAt && vlastnik.get(x.root) === x.accountId ? Infinity : x.do }));
     connectors['claude-code'].bindProfileAccounts(roots);
     codexAccounts = [...new Map(codexResults.filter((item) => item?.id).map((item) => [item.id, item])).values()];
     // Čas posledního zápisu přihlášení: starší konverzace mohla patřit jinému účtu (codex.js#priradUcet).

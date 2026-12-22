@@ -195,3 +195,35 @@ test('agent druhého profilu se nikdy nepřipíše výchozímu účtu, ani když
     assert.ok(a && b && a !== b, 'dva profily, dva různé účty');
   } finally { await srv.close(); }
 });
+
+test('jiný účet přihlášený v témže profilu nedostane konverzace vedené pod předchozím', async () => {
+  const sourceHome = await tempDir('agenteeq-claude-prepnuti-');
+  const slozka = path.join(sourceHome, '.claude', 'projects', '-tmp');
+  await fs.mkdir(slozka, { recursive: true });
+  const zapis = (id, kdy) => fs.appendFile(path.join(slozka, `${id}.jsonl`), JSON.stringify({ type: 'user', timestamp: new Date(kdy).toISOString(), cwd: '/tmp', message: { role: 'user', content: 'Práce' } }) + '\n');
+  const stara = '01a0546a-6679-46d3-9454-ba9f37a24011';
+  const dalsi = '01a0546a-6679-46d3-9454-ba9f37a24012';
+  await zapis(stara, Date.now() - 3600e3);
+  let prihlaseny = UUID_A;
+  const claudeProfily = { nacti: async () => ({ stav: 'ok', ucet: ucetZProfilu(profil(prihlaseny, 'claude_pro')) }), vyuziti: async () => null };
+  const srv = await startTestServer({ AGENTEEQ_SOURCE_HOME: sourceHome }, { claudeProfily });
+  const ucet = (id) => srv.app.store.summary(`claude-code:${id}`)?.accountBinding?.accountId || null;
+  try {
+    await srv.app.refreshSubscriptions();
+    const a = ucet(stara);
+    assert.ok(a, 'první účet profilu');
+    prihlaseny = UUID_B;
+    await new Promise((r) => setTimeout(r, 5));
+    await srv.app.refreshSubscriptions();
+    assert.equal(ucet(stara), a, 'dřívější konverzace zůstane prvnímu účtu');
+    await zapis(dalsi, Date.now() + 5);
+    await zapis(stara, Date.now() + 5);
+    for (let i = 0; i < 100 && !(ucet(dalsi) && ucet(stara) !== a); i++) await new Promise((r) => setTimeout(r, 100));
+    const b = ucet(dalsi);
+    assert.ok(b && b !== a, 'nová konverzace patří druhému účtu');
+    assert.equal(ucet(stara), b, 'konverzace, která pokračuje pod druhým účtem, se přepíše');
+    assert.equal(srv.app.datastore.data.profileAccounts.filter((x) => x.root === path.join(sourceHome, '.claude', 'projects')).length, 2);
+  } finally {
+    await srv.close();
+  }
+});

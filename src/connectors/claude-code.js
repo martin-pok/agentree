@@ -509,11 +509,24 @@ export function createClaudeCodeConnector(ctx) {
   const drzitele = new Map(); // localId → soubor
   const konfliktyId = new Set(); // duplicate UUID in distinct transcript paths: fail closed
   let verifiedProfiles = [];
+  // Účty přihlášené teď; ostatní položky jsou dřívější účty téhož profilu (provider-accounts.js#zapisUcetProfilu).
+  const soucasne = () => verifiedProfiles.filter((x) => (x.do ?? Infinity) === Infinity);
   function bindFileAccount(file, entry) {
     if (drzitele.get(entry.localId) !== file || konfliktyId.has(entry.localId)) return false;
-    const profile = verifiedProfileForTranscript(file, verifiedProfiles);
-    if (!profile) return false;
-    return store.bindAccount(`claude-code:${entry.localId}`, {
+    const id = `claude-code:${entry.localId}`;
+    const s = store.get(id);
+    if (!s) return false;
+    const drzi = s.accountBinding?.accountId || null;
+    const profile = verifiedProfileForTranscript(file, verifiedProfiles, s.lastAt || 0);
+    if (!profile) {
+      // V profilu je teď jiný účet a konverzace běžela, když se přihlášení měnilo: čí byla, se neví.
+      const ted = verifiedProfileForTranscript(file, soucasne());
+      if (drzi && ted && ted.accountId !== drzi) store.unbindAccount(id);
+      return false;
+    }
+    if (drzi === profile.accountId) return true;
+    if (drzi) store.unbindAccount(id);
+    return store.bindAccount(id, {
       accountId: profile.accountId, source: 'verified-cli-profile',
       observedAt: profile.observedAt, verified: true,
     }).ok;
@@ -867,7 +880,7 @@ export function createClaudeCodeConnector(ctx) {
     const accountId = session?.accountBinding?.confidence === 'verified' ? session.accountBinding.accountId : null;
     // When multiple Claude licenses are connected, an unbound statusline is NOT a shared
     // provider-wide quota. Discard its account-specific metrics rather than mixing licenses.
-    const ambiguous = !accountId && new Set(verifiedProfiles.map((x) => x.accountId)).size > 1;
+    const ambiguous = !accountId && new Set(soucasne().map((x) => x.accountId)).size > 1;
     const rl = p.rate_limits && typeof p.rate_limits === 'object' ? p.rate_limits : {};
     const five = statusLimit('five_hour', rl.five_hour, now, accountId, ambiguous);
     const week = statusLimit('seven_day', rl.seven_day, now, accountId, ambiguous);
@@ -926,7 +939,7 @@ export function createClaudeCodeConnector(ctx) {
       verifiedProfiles = profiles;
       // A formerly valid single-license global window becomes misleading as soon as
       // independent accounts are detected. Remove it and stream the change to clients.
-      if (new Set(profiles.map((profile) => profile.accountId).filter(Boolean)).size > 1) {
+      if (new Set(soucasne().map((profile) => profile.accountId).filter(Boolean)).size > 1) {
         for (const window of Object.values(STATUS_WINDOWS)) store.removeLimit(window.id);
       }
       let bound = 0;
