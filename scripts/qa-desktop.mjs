@@ -347,6 +347,14 @@ async function zkontrolujPlynulost(browser, engine) {
     // Živá událost: počet vyměněných uzlů v tabulce.
     await p.evaluate(() => {
       window.__qaMut = 0;
+      // Kolik řádků živá událost skutečně rozebírá z HTML (#401): nezměněné jdou do šablony jen jako
+      // zástupka s klíčem. Počítá se u šablon s hlavičkou tabulky, tedy jen u seznamu agentů.
+      window.__qaRozbor = [];
+      const vlastnost = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', { configurable: true, get: vlastnost.get, set(html) {
+        if (html.includes('row-head')) window.__qaRozbor.push((html.match(/data-key=/g) || []).length - (html.match(/data-beze-zmeny/g) || []).length);
+        vlastnost.set.call(this, html);
+      } });
       new MutationObserver((ms) => { for (const m of ms) window.__qaMut += m.addedNodes.length + m.removedNodes.length; })
         .observe(document.querySelector('[data-region="table"]'), { childList: true, subtree: true });
     });
@@ -356,6 +364,11 @@ async function zkontrolujPlynulost(browser, engine) {
     }
     mereni.mutaciNaUdalost = Math.round((await p.evaluate(() => window.__qaMut)) / 3);
     assert.ok(mereni.mutaciNaUdalost <= 60, `${engine}: živá událost vyměnila ${mereni.mutaciNaUdalost} uzlů tabulky (seznam se má slučovat, ne přepisovat)`);
+    const rozbor = await p.evaluate(() => window.__qaRozbor);
+    mereni.rozebranychRadku = Math.max(...rozbor);
+    assert.ok(rozbor.length >= 3 && mereni.rozebranychRadku <= 3, `${engine}: živá událost znovu rozebrala ${mereni.rozebranychRadku} řádků ze 140 (má jen změněné)`);
+    const poradi = await p.evaluate(() => { const t = document.querySelector('[data-region="table"]'); return { zastupky: t.querySelectorAll('[data-beze-zmeny]').length, radku: t.querySelectorAll('[data-key]').length, ruznych: new Set([...t.querySelectorAll('[data-key]')].map((n) => n.dataset.key)).size }; });
+    assert.deepEqual(poradi, { zastupky: 0, radku: 140, ruznych: 140 }, `${engine}: sloučení nechalo zástupku nebo ztratilo řádek`);
     await p.waitForTimeout(600);
     // Klidový život robotů (dech, rozhlížení) běží záměrně pořád; hlídá se přesun řádků.
     const zbytky = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest?.('[data-region="table"]') && !a.effect.target.closest('.robot')).length);

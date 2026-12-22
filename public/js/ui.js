@@ -16,19 +16,26 @@ import { useky, doplneni } from './hledani.js';
 // `pripojit: true` – nové HTML jen prodlužuje to, co v oblasti už je (další dávka řádků pod oknem):
 // připojí se jen zbytek. Sloučení by kvůli každé dávce znovu rozebralo a porovnalo i všechny
 // dříve vykreslené řádky (u 140 agentů úloha 45–66 ms na dávku).
-export function fill(root, name, html, { sloucit: slouceni = false, presun = false, pripojit = false } = {}) {
+//
+// `radky: { pred, seznam: [[klíč, html], …] }` – oblast je seznam klíčovaných řádků a `html` je `pred`
+// + všechny řádky za sebou. Řádek, jehož zdrojové HTML se od minula nezměnilo, se při sloučení vůbec
+// nerozebírá: do šablony jde jen zástupka s klíčem (#401: rozbor celého seznamu 40 agentů stál při
+// každé živé události ~100 ms na pomalém procesoru, přestože se změnil jediný agent).
+export function fill(root, name, html, { sloucit: slouceni = false, presun = false, pripojit = false, radky = null } = {}) {
   const el = root.querySelector(`[data-region="${name}"]`);
   if (!el || el._html === html) return false;
   if (pripojit && el._html && el.firstChild && html.startsWith(el._html)) {
     el.insertAdjacentHTML('beforeend', html.slice(el._html.length));
     el._html = html;
+    zapamatujRadky(el, radky);
     dorovnejCisla(el);
     oznacRolovani();
     return true;
   }
   if (slouceni && el.firstChild) {
-    sloucit(el, html, { presun });
+    sloucit(el, radky ? zkratRadky(el, radky) : html, { presun });
     el._html = html;
+    zapamatujRadky(el, radky);
     dorovnejCisla(el);
     oznacRolovani();
     return true;
@@ -49,6 +56,7 @@ export function fill(root, name, html, { sloucit: slouceni = false, presun = fal
     if (old) img.replaceWith(old);
   }
   el._html = html;
+  zapamatujRadky(el, radky);
   if (fokus) vratFokus(el, fokus);
   dorovnejCisla(el);
   oznacRolovani();
@@ -71,6 +79,24 @@ function dorovnejCisla(el) {
 //   - číslo s `data-tween` řídí tweenAll – sloučení mu změní jen cílovou hodnotu, ne text,
 //   - vnořená oblast zapomene své `_html`, aby ji její vlastní fill() opravdu doplnil.
 const klic = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') : null);
+
+const BEZE_ZMENY = 'data-beze-zmeny';
+function zapamatujRadky(el, radky) {
+  if (!radky) return;
+  const zdroje = new Map(radky.seznam);
+  for (const n of el.children) {
+    const k = klic(n);
+    if (k != null) n._zdroj = zdroje.get(k);
+  }
+}
+function zkratRadky(el, { pred, seznam }) {
+  const zdroje = new Map();
+  for (const n of el.children) {
+    const k = klic(n);
+    if (k != null) zdroje.set(k, n._zdroj);
+  }
+  return pred + seznam.map(([k, html]) => (zdroje.get(k) === html ? `<i data-key="${esc(k)}" ${BEZE_ZMENY}></i>` : html)).join('');
+}
 
 export function sloucit(el, html, { presun = false } = {}) {
   const sablona = document.createElement('template');
@@ -184,9 +210,16 @@ function sloucitDeti(a, b) {
     let shoda = null;
     if (k != null) {
       const s = klicovane.get(k);
-      if (s && s.nodeName === n.nodeName) { shoda = s; klicovane.delete(k); }
+      if (s && (s.nodeName === n.nodeName || n.hasAttribute(BEZE_ZMENY))) { shoda = s; klicovane.delete(k); }
     } else if (kurzor && klic(kurzor) == null && kurzor.nodeType === n.nodeType && kurzor.nodeName === n.nodeName) {
       shoda = kurzor;
+    }
+    // Zástupka nezměněného řádku (zkratRadky): řádek se jen postaví na své místo.
+    if (shoda && k != null && n.hasAttribute(BEZE_ZMENY)) {
+      if (shoda === kurzor) kurzor = kurzor.nextSibling;
+      else a.insertBefore(shoda, kurzor);
+      n = dalsi;
+      continue;
     }
     // Klíčovaný řádek (karta agenta) si pamatuje HTML, ze kterého byl naposledy sloučen. Když se
     // nezměnilo, celé porovnávání uzel po uzlu se přeskočí: u 50 agentů s roboty v SVG to při každé

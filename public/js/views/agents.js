@@ -334,7 +334,7 @@ function mount(el, _params, query) {
 // kotvu posouvání i obrázky a mění se jen to, co se opravdu změnilo.
 // Dávka doplněných řádků pod oknem se neměří pro dojezd – nic z ní se v okně nepohnulo.
 // Dávka jen prodlužuje seznam: připojí se nové řádky, dřívější se znovu nerozebírají.
-const zivy = (el, name, html) => fill(el, name, html, { sloucit: true, presun: name === 'table' && !v.doplnuje, pripojit: name === 'table' && v.doplnuje });
+const zivy = (el, name, html, radky = null) => fill(el, name, html, { sloucit: true, radky, presun: name === 'table' && !v.doplnuje, pripojit: name === 'table' && v.doplnuje });
 
 function update() {
   const el = v.el;
@@ -436,8 +436,9 @@ function update() {
     // ten závisel na celém obsahu tabulky, takže každé vložení řádku přepočítalo styly všech karet
     // (35–53 ms na dávku u 140 agentů). V režimu výběru jsou řádky bez robota a mřížka se vypíná.
     table?.classList.toggle('table--roboti', radky.some((s) => !(f.selecting && !s.proces)));
-    zivy(el, 'table', `<div class="row row-head" aria-hidden="true"><span></span><span>${tr('Agent')}</span><span>${tr('Aplikace a model')}</span><span>${tr('Stav')}</span><span class="cell-num">${tr('Tokeny')}</span><span class="cell-time">${tr('Aktivita')}</span><span></span></div>
-      ${radky.map(rowHtml).join('')}`);
+    const hlava = `<div class="row row-head" aria-hidden="true"><span></span><span>${tr('Agent')}</span><span>${tr('Aplikace a model')}</span><span>${tr('Stav')}</span><span class="cell-num">${tr('Tokeny')}</span><span class="cell-time">${tr('Aktivita')}</span><span></span></div>`;
+    const seznam = radky.map((s) => [s.id, rowHtml(s)]);
+    zivy(el, 'table', hlava + seznam.map(([, html]) => html).join(''), { pred: hlava, seznam });
     if (list.length > v.limit && !v.ceka) naplanujDavku(el);
     else if (list.length <= v.limit) v.limit = Infinity;
   }
