@@ -287,7 +287,9 @@ test('Gemini CLI: zprávy, nástroje a tokeny', () => {
   assert.equal(s.tokens.input, 60);
   assert.equal(s.tokens.output, 25);
   assert.equal(s.model, 'gemini-3-pro');
-  assert.equal(s.running, false);
+  // Výsledek nástroje Gemini CLI připíše k téže zprávě a odpověď po něm zapíše jako novou
+  // (geminiChat.ts#recordToolCalls) – dokud nepřijde, agent pracuje.
+  assert.equal(s.running, true);
 });
 
 test('Copilot ve VS Code a Copilot CLI', () => {

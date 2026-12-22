@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { run, shellQuote } from './util.js';
-import { openCommand, JE_MAC, jeAbsolutniCesta } from './platform.js';
+import { openCommand, JE_MAC, jeAbsolutniCesta, prikazSProfilem, prostrediProfilu } from './platform.js';
 import { ui } from './texty.js';
 
 // Otevření session přímo v aplikaci, kde běží. Plán se skládá jen ze serverových dat – nikdy z textu od klienta.
@@ -24,7 +24,7 @@ export function bezpecnaSlozka(cesta, { stat = fs.statSync, real = fs.realpathSy
 }
 
 export const APPS = {
-  codex: { name: 'ChatGPT', path: '/Applications/ChatGPT.app', label: ui('Otevřít v Codexu') },
+  codex: { name: 'ChatGPT', path: '/Applications/ChatGPT.app', dalsi: ['/Applications/Codex.app'], label: ui('Otevřít v Codexu') },
   claude: { name: 'Claude', path: '/Applications/Claude.app', label: ui('Otevřít Claude') },
   cursor: { name: 'Cursor', path: '/Applications/Cursor.app', label: ui('Otevřít v Cursoru') },
   vscode: { name: 'Visual Studio Code', path: '/Applications/Visual Studio Code.app', label: ui('Otevřít ve VS Code') },
@@ -54,8 +54,12 @@ export function planRuntimeFocus(id) {
   return { kind: 'open', args: ['-a', r.app], label: r.label, title: ui('Přepnout do {0}', r.label) };
 }
 
-export async function detectApps() {
-  const apps = Object.fromEntries(Object.entries(APPS).map(([k, a]) => [k, fs.existsSync(a.path)]));
+// Aplikace může být i ve složce Aplikace přihlášeného uživatele; odkaz codex:// umí ChatGPT i Codex.
+export const jeAplikace = (a, home = '', existuje = fs.existsSync) => [a.path, ...(a.dalsi || [])]
+  .some((p) => existuje(p) || Boolean(home && existuje(home + p)));
+
+export async function detectApps({ home = '' } = {}) {
+  const apps = Object.fromEntries(Object.entries(APPS).map(([k, a]) => [k, jeAplikace(a, home)]));
   const r = await run('/bin/zsh', ['-lc', 'for c in claude codex copilot; do command -v "$c" >/dev/null 2>&1 && echo "$c"; done'], { timeout: 5000 });
   const found = new Set(r.stdout.split('\n').map((x) => x.trim()).filter(Boolean));
   apps.cli = { claude: found.has('claude'), codex: found.has('codex'), copilot: found.has('copilot') };
@@ -65,24 +69,32 @@ export async function detectApps() {
 const localIdOf = (s) => String(s.id || '').slice(String(s.connector || '').length + 1);
 const hasFolder = (s) => typeof s.cwd === 'string' && jeAbsolutniCesta(s.cwd) && !s.cwd.includes('\n');
 
-function terminalCommand(s, apps) {
+function terminalCommand(s, apps, { profil, shellEnv }) {
   // A process placeholder has no resumable thread ID. Never manufacture a
   // `codex resume proces-<pid>` command from its synthetic store key.
   if (s.proces) return null;
   const id = localIdOf(s);
   if (!SAFE_ID.test(id)) return null;
   const cd = hasFolder(s) ? `cd ${shellQuote(s.cwd)} && ` : '';
-  if (s.connector === 'claude-code' && apps.cli?.claude) return `${cd}claude --resume ${id}`;
-  if (s.connector === 'codex' && apps.cli?.codex) return `${cd}codex resume ${id}`;
+  // Konverzace pokračuje ve svém profilu, tedy pod svou licencí (src/platform.js#prostrediProfilu).
+  const spust = (prikaz) => {
+    const celek = prikazSProfilem(prikaz, prostrediProfilu(s.connector, profil, shellEnv), 'macos');
+    return celek && `${cd}${celek}`;
+  };
+  if (s.connector === 'claude-code' && apps.cli?.claude) return spust(`claude --resume ${id}`);
+  if (s.connector === 'codex' && apps.cli?.codex) return spust(`codex resume ${id}`);
   if (s.connector === 'copilot-cli' && apps.cli?.copilot) return `${cd}copilot --resume ${id}`;
   return null;
 }
 
-function appPlan(s, apps) {
+function appPlan(s, apps, profil) {
+  // Proces bez přepisu nemá konverzaci: jen u aplikace Codex je jasné, kam se přepnout.
+  if (s.proces) return s.connector === 'codex' && s.app === 'Codex · aplikace' ? planRuntimeFocus('codex-app') : null;
   const id = localIdOf(s);
   switch (s.connector) {
     case 'codex':
-      if (s.proces && s.app === 'Codex · aplikace') return planRuntimeFocus('codex-app');
+      // Aplikace zná jen výchozí ~/.codex: konverzaci z jiného profilu by nenašla.
+      if (profil?.domov && !profil.vychozi) return null;
       return apps.codex && UUID.test(id) ? { kind: 'open', args: [`codex://threads/${id}`], label: 'Codex', title: ui('Otevřít v Codexu') } : null;
     case 'codex-cloud': {
       let url;
@@ -129,11 +141,11 @@ function appPlan(s, apps) {
 // Výchozí je „umí“: tahle funkce jen skládá plán a o schopnostech systému rozhoduje
 // volající (src/app.js podle config.openApps). Kdyby si to funkce zjišťovala sama,
 // nešla by otestovat pro jiný systém, než na kterém zrovna běží test.
-export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null } = {}) {
+export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null, okno = null, profil = null, shellEnv = {} } = {}) {
   if (!s) return null;
   if (target === 'app') {
     // Odkaz na webovou konverzaci otevře prohlížeč, a ten je všude – na rozdíl od `open -a`.
-    const plan = appPlan(s, apps);
+    const plan = appPlan(s, apps, profil);
     if (!plan) return null;
     return aplikace || (['web', 'desktop-cache', 'cloud'].includes(s.source) && plan.args.length === 1) ? plan : null;
   }
@@ -143,10 +155,17 @@ export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null } 
     // Nový `--resume` by ji rozdvojil (dva procesy nad jednou konverzací), proto se Terminál
     // jen přepne do popředí. `--resume` jen když víme, že tam nic neběží, nebo když to nevíme
     // (dřívější chování – příkaz si jde vždy i zkopírovat).
-    if (zPrikazoveRadky(s) && bezi === true) {
+    // `okno` = aplikace a panel, ve kterých proces opravdu běží (src/odpoved.js#oknoKonverzace);
+    // bez nich se přepne do Terminálu.
+    if (okno?.app && (s.proces || (zPrikazoveRadky(s) && bezi === true))) {
+      const jeTerminal = okno.app === 'Terminal';
+      return { kind: 'open', args: ['-a', okno.app], ...(okno.tty && SKRIPTY_PANELU[okno.app] ? { panel: okno.tty } : {}),
+        label: jeTerminal ? ui('Terminál') : okno.app, title: jeTerminal ? ui('Přepnout do Terminálu') : ui('Přepnout do {0}', okno.app) };
+    }
+    if (zPrikazoveRadky(s) && bezi === true && !s.proces) {
       return { kind: 'open', args: ['-a', 'Terminal'], label: ui('Terminál'), title: ui('Přepnout do Terminálu') };
     }
-    const command = terminalCommand(s, apps);
+    const command = terminalCommand(s, apps, { profil, shellEnv });
     return command ? { kind: 'terminal', command, label: ui('Terminál'), title: ui('Pokračovat v Terminálu') } : null;
   }
   if (target === 'folder') {
@@ -195,6 +214,20 @@ export async function copyToClipboard(text, { dry = false } = {}) {
 
 const TERMINAL_SCRIPT = ['on run argv', 'tell application "Terminal"', 'activate', 'do script (item 1 of argv)', 'end tell', 'end run'];
 
+// Přesný panel podle terminálového zařízení. Umí to jen Terminal a iTerm; jinde (a když se panel
+// nenajde nebo macOS ovládání nepovolí) se jen přepne do aplikace. Zařízení jde jako argument, ne do skriptu.
+const najdiPanel = (id, uvnitr) => ['on run argv', 'set hledany to item 1 of argv', `tell application id "${id}"`, 'repeat with w in windows', 'try', 'repeat with t in tabs of w', ...uvnitr, 'end repeat', 'end try', 'end repeat', 'end tell', 'return "nenalezen"', 'end run'];
+export const SKRIPTY_PANELU = {
+  Terminal: najdiPanel('com.apple.Terminal', ['if tty of t is hledany then', 'set selected of t to true', 'set index of w to 1', 'activate', 'return "ok"', 'end if']),
+  iTerm: najdiPanel('com.googlecode.iterm2', ['repeat with p in sessions of t', 'if tty of p is hledany then', 'select w', 'select t', 'select p', 'activate', 'return "ok"', 'end if', 'end repeat']),
+};
+async function ukazPanel(plan, runImpl = run) {
+  const skript = SKRIPTY_PANELU[plan.args[1]];
+  if (!skript || !/^\/dev\/ttys\d{1,5}$/.test(plan.panel || '')) return false;
+  const r = await runImpl('osascript', [...skript.flatMap((l) => ['-e', l]), plan.panel], { timeout: 6000 });
+  return r.ok && r.stdout.trim() === 'ok';
+}
+
 export async function executeOpen(plan, { dry = false } = {}) {
   if (dry) return { ok: true, dry: true };
   if (plan.kind === 'open') {
@@ -211,6 +244,7 @@ export async function executeOpen(plan, { dry = false } = {}) {
       await run(prikaz.cmd, prikaz.args, { timeout: 8000 });
       return { ok: true };
     }
+    if (plan.panel && await ukazPanel(plan)) return { ok: true };
     const r = await run('open', plan.args, { timeout: 8000 });
     return r.ok ? { ok: true } : { ok: false, error: r.stderr.trim() ? `${plan.label}: ${r.stderr.trim()}` : ui('{0}: aplikaci se nepodařilo otevřít', plan.label) };
   }

@@ -46,3 +46,18 @@ test('rozšíření: bez místa, kam konverzace vede, ukáže agenta v Agenteeq;
   assert.equal((await f.send(f.web.id, { Origin: 'https://evil.example' })).status, 401);
   assert.equal((await f.send(f.web.id, { 'X-Forwarded-For': '198.51.100.4' })).status, 403);
 });
+
+test('rozšíření: skutečný proces bez přepisu neskončí chybou – otevře se jeho detail, nebo aplikace Codex', async (t) => {
+  const f = await fixture(t);
+  const now = Date.now();
+  const proces = (connector, app) => {
+    const s = f.server.app.store.ensure({ connector, localId: 'proces-4242', provider: 'openai', app, source: 'proces' });
+    Object.assign(s, { proces: { pid: 4242, od: now, popis: '' }, lastAt: now, title: app });
+    f.server.app.store.commit(s, now);
+    return s.id;
+  };
+  const cli = await f.send(proces('claude-code', 'Claude Code'));
+  assert.deepEqual([cli.status, cli.body.focused], [200, true], JSON.stringify(cli.body));
+  const codex = await f.send(proces('codex', 'Codex · aplikace'));
+  assert.deepEqual([codex.status, codex.body.opened, codex.body.label], [200, true, 'Codex'], JSON.stringify(codex.body));
+});

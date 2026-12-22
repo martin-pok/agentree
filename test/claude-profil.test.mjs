@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createClaudeProfily, ucetZProfilu, vyuzitiZOdpovedi, PROFIL_API, VYUZITI_API } from '../src/claude-profil.js';
+import { claudeIdentity } from '../src/provider-accounts.js';
 import { startTestServer, tempDir } from './helpers.mjs';
 
 const UUID_A = '11111111-aaaa-4aaa-8aaa-111111111111';
@@ -193,5 +194,88 @@ test('agent druhého profilu se nikdy nepřipíše výchozímu účtu, ani když
     const a = srv.app.store.summary(`claude-code:${A}`).accountBinding?.accountId;
     const b = srv.app.store.summary(`claude-code:${B}`).accountBinding?.accountId;
     assert.ok(a && b && a !== b, 'dva profily, dva různé účty');
+  } finally { await srv.close(); }
+});
+
+test('jiný účet přihlášený v témže profilu nedostane konverzace vedené pod předchozím', async () => {
+  const sourceHome = await tempDir('agenteeq-claude-prepnuti-');
+  const slozka = path.join(sourceHome, '.claude', 'projects', '-tmp');
+  await fs.mkdir(slozka, { recursive: true });
+  const zapis = (id, kdy) => fs.appendFile(path.join(slozka, `${id}.jsonl`), JSON.stringify({ type: 'user', timestamp: new Date(kdy).toISOString(), cwd: '/tmp', message: { role: 'user', content: 'Práce' } }) + '\n');
+  const stara = '01a0546a-6679-46d3-9454-ba9f37a24011';
+  const dalsi = '01a0546a-6679-46d3-9454-ba9f37a24012';
+  await zapis(stara, Date.now() - 3600e3);
+  let prihlaseny = UUID_A;
+  const claudeProfily = { nacti: async () => ({ stav: 'ok', ucet: ucetZProfilu(profil(prihlaseny, 'claude_pro')) }), vyuziti: async () => null };
+  const srv = await startTestServer({ AGENTEEQ_SOURCE_HOME: sourceHome }, { claudeProfily });
+  const ucet = (id) => srv.app.store.summary(`claude-code:${id}`)?.accountBinding?.accountId || null;
+  try {
+    await srv.app.refreshSubscriptions();
+    const a = ucet(stara);
+    assert.ok(a, 'první účet profilu');
+    prihlaseny = UUID_B;
+    await new Promise((r) => setTimeout(r, 5));
+    await srv.app.refreshSubscriptions();
+    assert.equal(ucet(stara), a, 'dřívější konverzace zůstane prvnímu účtu');
+    await zapis(dalsi, Date.now() + 5);
+    await zapis(stara, Date.now() + 5);
+    for (let i = 0; i < 100 && !(ucet(dalsi) && ucet(stara) !== a); i++) await new Promise((r) => setTimeout(r, 100));
+    const b = ucet(dalsi);
+    assert.ok(b && b !== a, 'nová konverzace patří druhému účtu');
+    assert.equal(ucet(stara), b, 'konverzace, která pokračuje pod druhým účtem, se přepíše');
+    assert.equal(srv.app.datastore.data.profileAccounts.filter((x) => x.root === path.join(sourceHome, '.claude', 'projects')).length, 2);
+  } finally {
+    await srv.close();
+  }
+});
+
+// Zátěž pro práci s více licencemi: 20 běhů ve dvou profilech, uprostřed se v jednom přihlásí třetí
+// účet a u druhého vypadne ověření. Agent smí skončit u svého účtu nebo „nezjištěno“, nikdy u cizího.
+test('20 běhů, 3 účty, změna přihlášení a výpadek ověření uprostřed: žádný agent u cizí licence', async () => {
+  const UUID_C = '44444444-dddd-4ddd-8ddd-444444444444';
+  const domov = await tempDir('agenteeq-zatez-');
+  const druhy = await tempDir('agenteeq-zatez2-');
+  const id = (i) => `01a0546a-6679-46d3-9454-ba9f37a25${String(100 + i)}`;
+  const soubor = (i) => path.join(i % 2 ? druhy : path.join(domov, '.claude'), 'projects', '-tmp', `${id(i)}.jsonl`);
+  const zapis = async (i, kdy) => {
+    await fs.mkdir(path.dirname(soubor(i)), { recursive: true });
+    await fs.appendFile(soubor(i), JSON.stringify({ type: 'user', timestamp: new Date(kdy).toISOString(), cwd: '/tmp', message: { role: 'user', content: `Běh ${i}` } }) + '\n');
+  };
+  await fs.writeFile(path.join(druhy, '.claude.json'), '{}');
+  const zacatek = Date.now() - 60e3;
+  await Promise.all(Array.from({ length: 20 }, (_, i) => zapis(i, zacatek)));
+  const ucet = (uuid) => ucetZProfilu(profil(uuid, 'claude_max'));
+  let vypadek = false;
+  let vDruhem = UUID_B;
+  const srv = await startTestServer({ AGENTEEQ_SOURCE_HOME: domov, AGENTEEQ_CLAUDE_CONFIG_DIR: druhy }, { claudeProfily: {
+    nacti: async (d) => (d === druhy ? { stav: 'ok', ucet: ucet(vDruhem) } : vypadek ? { stav: 'chyba' } : { stav: 'ok', ucet: ucet(UUID_A) }),
+    vyuziti: async () => null } });
+  const [a, b, c] = [UUID_A, UUID_B, UUID_C].map((accountUuid) => claudeIdentity({ accountUuid }));
+  const vazba = (i) => srv.app.store.summary(`claude-code:${id(i)}`)?.accountBinding?.accountId ?? null;
+  const vsechny = () => Array.from({ length: 20 }, (_, i) => vazba(i));
+  try {
+    await srv.app.refreshSubscriptions();
+    assert.equal(new Set([a, b, c]).size, 3);
+    assert.equal(srv.app.store.list().length, 20, 'žádný běh nechybí ani není dvakrát');
+    assert.deepEqual(vsechny(), Array.from({ length: 20 }, (_, i) => (i % 2 ? b : a)));
+
+    vypadek = true;
+    vDruhem = UUID_C;
+    await new Promise((r) => setTimeout(r, 5));
+    await Promise.all([srv.app.refreshSubscriptions(), srv.app.refreshSubscriptions(), srv.app.refreshSubscriptions()]);
+    // Pokračuje jen polovina běhů druhého profilu a všechny běhy prvního.
+    const pokracuje = (i) => i % 2 === 0 || i < 10;
+    await Promise.all(Array.from({ length: 20 }, (_, i) => pokracuje(i) && zapis(i, Date.now() + 5)));
+    for (let n = 0; n < 100 && !(vazba(1) === c && vazba(9) === c); n++) await new Promise((r) => setTimeout(r, 50));
+    vsechny().forEach((v, i) => {
+      if (i % 2) assert.equal(v, i < 10 ? c : b, `běh ${i}: ${i < 10 ? 'pokračuje pod třetím účtem' : 'zůstal u druhého'}`);
+      else assert.ok(v === a || v === null, `běh ${i}: při výpadku jen svůj účet, nebo „nezjištěno“`);
+    });
+
+    vypadek = false;
+    await srv.app.refreshSubscriptions();
+    for (let n = 0; n < 100 && vsechny().some((v, i) => i % 2 === 0 && v !== a); n++) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(vsechny(), Array.from({ length: 20 }, (_, i) => (i % 2 ? (i < 10 ? c : b) : a)), 'po obnovení spojení má každý běh zase svůj účet');
+    assert.equal(srv.app.store.list().length, 20);
   } finally { await srv.close(); }
 });

@@ -5,7 +5,7 @@ import { createFileQueue, listFiles, nedavnePrvni } from '../watch.js';
 import { createKorenyPrepisu, rozbalCestu } from '../koreny-prepisu.js';
 import { verifiedProfileForTranscript } from '../provider-accounts.js';
 import { ui } from '../texty.js';
-import { POCITAC, prikazVeSlozce } from '../platform.js';
+import { POCITAC, SYSTEM, prikazVeSlozce, prostrediProfilu } from '../platform.js';
 
 export const LIMIT_RE = /(hit your .{0,40}limit|usage limit reached|limit reached|spend limit)/i;
 
@@ -509,15 +509,30 @@ export function createClaudeCodeConnector(ctx) {
   const drzitele = new Map(); // localId → soubor
   const konfliktyId = new Set(); // duplicate UUID in distinct transcript paths: fail closed
   let verifiedProfiles = [];
+  // Účty přihlášené teď; ostatní položky jsou dřívější účty téhož profilu (provider-accounts.js#zapisUcetProfilu).
+  const soucasne = () => verifiedProfiles.filter((x) => (x.do ?? Infinity) === Infinity);
   function bindFileAccount(file, entry) {
     if (drzitele.get(entry.localId) !== file || konfliktyId.has(entry.localId)) return false;
-    const profile = verifiedProfileForTranscript(file, verifiedProfiles);
-    if (!profile) return false;
-    return store.bindAccount(`claude-code:${entry.localId}`, {
+    const id = `claude-code:${entry.localId}`;
+    const s = store.get(id);
+    if (!s) return false;
+    const drzi = s.accountBinding?.accountId || null;
+    const profile = verifiedProfileForTranscript(file, verifiedProfiles, s.lastAt || 0);
+    if (!profile) {
+      // V profilu je teď jiný účet a konverzace běžela, když se přihlášení měnilo: čí byla, se neví.
+      const ted = verifiedProfileForTranscript(file, soucasne());
+      if (drzi && ted && ted.accountId !== drzi) store.unbindAccount(id);
+      return false;
+    }
+    if (drzi === profile.accountId) return true;
+    if (drzi) store.unbindAccount(id);
+    return store.bindAccount(id, {
       accountId: profile.accountId, source: 'verified-cli-profile',
       observedAt: profile.observedAt, verified: true,
     }).ok;
   }
+  // Profily, které Claude Code použije sám bez CLAUDE_CONFIG_DIR.
+  const vychoziDomovy = new Set(korenyClaudeCode({ home: config.sourceHome }).map((k) => path.dirname(k)));
   let lastEventAt = 0;
   let lastHookAt = 0;
   let exists = false;
@@ -564,7 +579,7 @@ export function createClaudeCodeConnector(ctx) {
   // Tvar příkazu (POSIX shell, nebo PowerShell na Windows) určuje src/platform.js. ID vzniká
   // ze jména souboru; s pomlčkou na začátku by se z něj stal přepínač (stejně jako src/openers.js).
   function setResume(s, localId) {
-    if (s.cwd && /^[A-Za-z0-9_][\w.-]*$/.test(String(localId || ''))) s.resume = prikazVeSlozce(s.cwd, 'claude', ['--resume', localId]);
+    if (s.cwd && /^[A-Za-z0-9_][\w.-]*$/.test(String(localId || ''))) s.resume = prikazVeSlozce(s.cwd, 'claude', ['--resume', localId], SYSTEM, prostrediProfilu('claude-code', s.profil));
   }
 
   // Přepisy pomocných agentů (Task) leží o dvě úrovně hlouběji:
@@ -647,6 +662,8 @@ export function createClaudeCodeConnector(ctx) {
       if (lines.length) pomocnikPracoval(f.parentLocalId, lines);
     }
     // Pomocného agenta nelze samostatně obnovit – příkaz `claude --resume` platí jen pro rodiče.
+    const domov = path.dirname(koreny.najdi(file)?.koren || '');
+    if (path.isAbsolute(domov)) s.profil = { domov, vychozi: vychoziDomovy.has(domov) };
     if (!f.parentLocalId) setResume(s, f.localId);
     // Konec tahu je v přepisu explicitní (end_turn, přerušení, chyba API, hook Stop). Dlouhé přemýšlení
     // modelu nezapisuje nic, proto „pracuje“ drží až 30 min a teprve pak přejde do stavu bez aktivity.
@@ -655,6 +672,11 @@ export function createClaudeCodeConnector(ctx) {
     f.size = stat.size;
     f.mtimeMs = stat.mtimeMs;
     store.commit(s);
+    // Připojení k Remote Control nemění nic, co je v souhrnu vidět, takže `session` by nepřišla.
+    if (s.bridgeId && s.bridgeId !== s.bridgeOhlaseny) {
+      s.bridgeOhlaseny = s.bridgeId;
+      store.emit?.('bridge', s.bridgeId);
+    }
     bindFileAccount(file, f);
   }
 
@@ -863,7 +885,7 @@ export function createClaudeCodeConnector(ctx) {
     const accountId = session?.accountBinding?.confidence === 'verified' ? session.accountBinding.accountId : null;
     // When multiple Claude licenses are connected, an unbound statusline is NOT a shared
     // provider-wide quota. Discard its account-specific metrics rather than mixing licenses.
-    const ambiguous = !accountId && new Set(verifiedProfiles.map((x) => x.accountId)).size > 1;
+    const ambiguous = !accountId && new Set(soucasne().map((x) => x.accountId)).size > 1;
     const rl = p.rate_limits && typeof p.rate_limits === 'object' ? p.rate_limits : {};
     const five = statusLimit('five_hour', rl.five_hour, now, accountId, ambiguous);
     const week = statusLimit('seven_day', rl.seven_day, now, accountId, ambiguous);
@@ -922,7 +944,7 @@ export function createClaudeCodeConnector(ctx) {
       verifiedProfiles = profiles;
       // A formerly valid single-license global window becomes misleading as soon as
       // independent accounts are detected. Remove it and stream the change to clients.
-      if (new Set(profiles.map((profile) => profile.accountId).filter(Boolean)).size > 1) {
+      if (new Set(soucasne().map((profile) => profile.accountId).filter(Boolean)).size > 1) {
         for (const window of Object.values(STATUS_WINDOWS)) store.removeLimit(window.id);
       }
       let bound = 0;

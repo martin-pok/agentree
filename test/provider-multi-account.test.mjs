@@ -1,7 +1,8 @@
 import test from 'node:test';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { providerIdentity, sessionAccountBinding, groupAccountsByProvider,
-  normalizeObservedAccounts, observeAccount, verifiedProfileForTranscript } from '../src/provider-accounts.js';
+  normalizeObservedAccounts, observeAccount, verifiedProfileForTranscript, zapisUcetProfilu, normalizeProfileAccounts } from '../src/provider-accounts.js';
 
 test('universal account IDs distinguish same provider profiles and vendors', () => {
   const a = providerIdentity('google', 'user-A-123456');
@@ -69,4 +70,22 @@ test('authenticated profiles match exact transcript roots and reject ambiguous o
   assert.equal(verifiedProfileForTranscript('/Users/test/.claude/projects/p1/session.jsonl', [...roots, roots[0]]), null);
   assert.equal(verifiedProfileForTranscript('/Users/test/.claude/projects/p1/session.jsonl',
     [{ root: '/Users/test/.claude/projects', accountId: a, observedAt: NaN }]), null);
+});
+
+test('přepnutí účtu v jednom profilu nepřepíše vlastníka starších konverzací', () => {
+  const a = providerIdentity('claude', 'prvni-ucet-1');
+  const b = providerIdentity('claude', 'druhy-ucet-2');
+  const root = path.resolve('/Users/test/.claude/projects');
+  let h = zapisUcetProfilu([], { root, accountId: a, at: 1000 });
+  h = zapisUcetProfilu(h, { root, accountId: a, at: 2000 });
+  h = zapisUcetProfilu(h, { root, accountId: b, at: 3000 });
+  assert.deepEqual(h, [{ root, accountId: a, od: 0, do: 2000 }, { root, accountId: b, od: 3000, do: 3000 }]);
+  const profily = h.map((x) => ({ ...x, observedAt: 3000, do: x.accountId === b ? Infinity : x.do }));
+  const ci = (at) => verifiedProfileForTranscript(path.join(root, 'p', 's.jsonl'), profily, at)?.accountId || null;
+  assert.equal(ci(500), a);
+  assert.equal(ci(2500), null, 'mezi ověřeními se neví, čí byla');
+  assert.equal(ci(9000), b);
+  // Návrat k prvnímu účtu je nové období, ne prodloužení starého.
+  assert.deepEqual(zapisUcetProfilu(h, { root, accountId: a, at: 4000 }).map((x) => [x.accountId, x.od, x.do]), [[a, 0, 2000], [b, 3000, 3000], [a, 4000, 4000]]);
+  assert.deepEqual(normalizeProfileAccounts([{ root: 'relativni', accountId: a, od: 0, do: 1 }, { root, accountId: 'x', od: 0, do: 1 }, { root, accountId: a, od: 5, do: 1 }, null]), []);
 });

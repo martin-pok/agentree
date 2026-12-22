@@ -97,7 +97,7 @@ test('popisky filtrů a dnů v kalendáři nejsou verzálky s prostrkáním', as
 test('detail agenta: tlačítko k pokračování je jen v kartě s požadavkem, ne i v hlavičce', async () => {
   const s = await zdroj('public/js/views/session.js');
   assert.match(s, /const akceVBanneru = Boolean\(s\.open\?\.length\) && \(s\.status === 'needs_input'/);
-  assert.match(s, /\$\{s\.proces \|\| akceVBanneru \? '' : openButtons\(s\)\}/, 'hlavička vynechá tlačítka, která nese karta');
+  assert.match(s, /\$\{akceVBanneru \? '' : openButtons\(/, 'hlavička vynechá tlačítka, která nese karta');
   // Karta nese všechna tlačítka, ne jen první dvě – z hlavičky se nic neztratí.
   const banner = s.slice(s.indexOf("fill(el, 'banner'"), s.indexOf("fill(el, 'live'"));
   assert.doesNotMatch(banner, /openButtons\(s, \{ small: true, max: \d \}\)/);

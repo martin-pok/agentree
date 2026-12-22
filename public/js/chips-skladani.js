@@ -104,8 +104,11 @@ export function skladejCipy(rada) {
   dalsi.textContent = '+00';
   const sirkaDalsi = dalsi.getBoundingClientRect().width;
   const pevne = new Set(cipy.filter((c, i) => i === 0 || c.getAttribute('aria-pressed') === 'true'));
-  let zbyva = misto - sirkaDalsi - MEZERA;
-  for (const c of pevne) zbyva -= sirky[cipy.indexOf(c)] + MEZERA;
+  const volno = () => [...pevne].reduce((z, c) => z - sirky[cipy.indexOf(c)] - MEZERA, misto - sirkaDalsi - MEZERA);
+  // Dlouhý vybraný čip se na telefonu vedle „Všechny“ nevejde: přednost má vybraný, jinak by se ořízl
+  // a „+N“ zmizelo za okrajem i s ostatními volbami.
+  if (volno() < -MEZERA && pevne.size > 1) pevne.delete(cipy[0]);
+  let zbyva = volno();
   const vidim = new Set(pevne);
   cipy.forEach((c, i) => {
     if (vidim.has(c)) return;

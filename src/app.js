@@ -16,7 +16,7 @@ import { createSecrets } from './secrets.js';
 import { spendSummary, spendCsv, SERVICES, KINDS, CURRENCIES, convert, monthKey } from './spend.js';
 import { createRateFeed, rateInfo } from './rates.js';
 import { readClaudeAccount, claudePlanFromAccount, describePlan, subscriptionPortfolio } from './subscriptions.js';
-import { claudeIdentity, observeAccount, readCodexAccount } from './provider-accounts.js';
+import { claudeIdentity, observeAccount, readCodexAccount, zapisUcetProfilu } from './provider-accounts.js';
 import { createClaudeProfily } from './claude-profil.js';
 import { claudeSettingsPath, hookHeadersPath, hooksStatus } from './hooks-installer.js';
 import { run, debounce, clip, uid, HOUR } from './util.js';
@@ -46,7 +46,7 @@ import { createLanAccess } from './lan.js';
 import { createPush } from './push.js';
 import { detectTunnels, remoteAdvice, remoteUrl } from './tunnel.js';
 import { AGENT_TYPES, MAX_AGENTS, normalizeAgent, probeAgent } from './custom-agents.js';
-import { appInstalled, oknoDoPopredi, otevritVProhlizeciSRozsirenim, idRozbalenehoRozsireni, SYSTEM, POCITAC } from './platform.js';
+import { appInstalled, prostrediProfilu, oknoDoPopredi, otevritVProhlizeciSRozsirenim, idRozbalenehoRozsireni, SYSTEM, POCITAC } from './platform.js';
 import { detectLaunchEnv, findCodexBinary, launchTargets, planLaunch, writePromptFile, promptFilePath, MODES, PROMPT_MAX } from './launcher.js';
 import { verifyLicense } from './license.js';
 import { PLANS, PAID_FEATURES, planOf, canUse } from './plans.js';
@@ -54,7 +54,7 @@ import { createUcet } from './ucet.js';
 import { createNapojeni } from './napojeni.js';
 import { createBeziciAgenti, AGENTI as AGENTI_PROCESU, PROMENNE_DOMOVA, jeProcesovyId } from './bezici-agenti.js';
 import { createKonecProcesu } from './konec-procesu.js';
-import { planOdpovedi, lzeOdpovedet, beziVeSlozce } from './odpoved.js';
+import { planOdpovedi, lzeOdpovedet, beziVeSlozce, oknoKonverzace } from './odpoved.js';
 import { spustPrihlaseni, prostrediPro } from './prihlaseni.js';
 import { adresaObchodu, CHROME_WEB_STORE_URL } from '../public/js/obchod.js';
 import { createCloudSync, utrataPoMesicich } from './cloud-sync.js';
@@ -270,8 +270,11 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   let apps = {};
   // Poslední výpis procesů pro volbu akce „Terminál“ (src/openers.js#planOpen). Objekt, ne proměnná
   // níž: decorate se může volat dřív, než createApp dojde k výpisu procesů.
-  const procesyProOtevreni = { seznam: null };
-  const moznostiOtevreni = (s) => ({ aplikace: config.openApps, bezi: config.processes ? beziVeSlozce(s, procesyProOtevreni.seznam) : null });
+  // `shellEnv` = CLAUDE_CONFIG_DIR a CODEX_HOME z přihlašovacího shellu, ve kterém poběží Terminál.
+  const procesyProOtevreni = { seznam: null, shellEnv: {} };
+  const moznostiOtevreni = (s) => ({ aplikace: config.openApps, bezi: config.processes ? beziVeSlozce(s, procesyProOtevreni.seznam) : null,
+    okno: config.processes ? oknoKonverzace(s, procesyProOtevreni.seznam) : null,
+    profil: store.get(s.id)?.profil || null, shellEnv: procesyProOtevreni.shellEnv });
   store.decorate = (summary) => {
     summary.open = openTargets(summary, apps, moznostiOtevreni(summary));
     Object.assign(summary, resolveProject(summary, projects(), { worktreeRoot }));
@@ -281,7 +284,8 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   async function openSession(id, target) {
     const s = store.summary(id);
     if (!s) return { status: jeProcesovyId(id) ? 410 : 404, error: jeProcesovyId(id) ? ui('Detekovaný proces už v přehledu není. Pokud vytvořil přepis, najdeš ho mezi agenty.') : ui('Konverzace nenalezena.') };
-    if (s.proces) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
+    // Bez přepisu jde jen přepnout do okna nebo aplikace, ve které proces běží.
+    if (s.proces && !(target !== 'folder' && planOpen(s, target, apps, moznostiOtevreni(s)))) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
     if (config.openMode === 'off') return { status: 422, error: ui('Otevírání odsud tenhle systém neumí.') };
     // Otevřít aplikaci nebo Terminál umí jen macOS; složku a odkaz i Windows.
     if (!config.openApps && (target === 'terminal' || (target === 'app' && !['web', 'codex-cloud'].includes(s.connector)))) {
@@ -314,13 +318,15 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     },
     extensionRecord: () => datastore.data.extension,
     codexCloudBin: () => dry ? null : launchEnv.bins?.codex || findCodexBinary(config.sourceHome),
-    codexCloudHome: () => launchEnv.env?.CODEX_HOME || config.codexHome || path.join(config.sourceHome, '.codex'),
+    // Všechny známé domovy Codexu: každý CODEX_HOME může být přihlášený k jinému účtu.
+    codexHomes: () => [...new Set([launchEnv.env?.CODEX_HOME || config.codexHome || path.join(config.sourceHome, '.codex'),
+      ...connectors.codex.domovy()].map((d) => path.resolve(d)))].slice(0, 8),
   };
   const list = [
     createClaudeCodeConnector(ctx),
     createCodexConnector(ctx),
     createCodexAppThreadsConnector(ctx),
-    createCodexCloudConnector({ ...ctx, bin: ctx.codexCloudBin, home: ctx.codexCloudHome }),
+    createCodexCloudConnector({ ...ctx, bin: ctx.codexCloudBin, homes: ctx.codexHomes, ucetDomova: (home) => connectors.codex.ucetDomova(home) }),
     createCursorConnector(ctx),
     createCopilotCliConnector(ctx),
     createVsCodeCopilotConnector(ctx),
@@ -347,7 +353,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // (odpověď z aplikace, src/odpoved.js). null = výpis zatím nebyl nebo se nepodařil.
   let posledniProcesy = null;
   async function beziciAgenti(procesy) {
-    posledniProcesy = Array.isArray(procesy) ? procesy.map((p) => ({ runtime: p.runtime, cwd: p.cwd })) : null;
+    posledniProcesy = Array.isArray(procesy) ? procesy.map((p) => ({ pid: p.pid, runtime: p.runtime, cwd: p.cwd, aplikace: p.aplikace, tty: p.tty })) : null;
     procesyProOtevreni.seznam = posledniProcesy;
     let newClaudeProfile = false;
     for (const p of procesy || []) {
@@ -538,10 +544,22 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
       if (home === config.sourceHome) for (const root of korenyClaudeCode({ home: config.sourceHome })) prirad(root, accountId);
       else prirad(path.join(home, 'projects'), accountId);
     }
-    const roots = [...vlastnik].filter(([, accountId]) => accountId).map(([root, accountId]) => ({ root, accountId, observedAt }));
+    const drive = datastore.data.profileAccounts || [];
+    let ucty = drive;
+    for (const [root, accountId] of vlastnik) if (accountId) ucty = zapisUcetProfilu(ucty, { root, accountId, at: observedAt });
+    if (ucty !== drive) {
+      datastore.data.profileAccounts = ucty;
+      datastore.save();
+    }
+    // Právě ověřený účet platí bez konce, dřívější jen do svého posledního ověření. Kořen se sporem se nečte.
+    const roots = ucty.filter((x) => vlastnik.get(x.root) !== null).map((x) => ({ ...x, observedAt,
+      do: x.do === observedAt && vlastnik.get(x.root) === x.accountId ? Infinity : x.do }));
     connectors['claude-code'].bindProfileAccounts(roots);
     codexAccounts = [...new Map(codexResults.filter((item) => item?.id).map((item) => [item.id, item])).values()];
-    connectors.codex.bindAccounts?.(codexHomes.map((home, i) => ({ home, accountId: codexResults[i]?.id || null })));
+    // Čas posledního zápisu přihlášení: starší konverzace mohla patřit jinému účtu (codex.js#priradUcet).
+    const prihlaseno = await Promise.all(codexHomes.map((home) => fsp.stat(path.join(home, 'auth.json')).then((s) => s.mtimeMs, () => 0)));
+    if (generation !== subscriptionRefreshGeneration) return;
+    connectors.codex.bindAccounts?.(codexHomes.map((home, i) => ({ home, accountId: codexResults[i]?.id || null, od: prihlaseno[i] })));
     let history = datastore.data.providerAccounts;
     for (const claudeAccount of claudeAccounts) if (claudeAccount.id) history = observeAccount(history, claudeAccount);
     for (const codexAccount of codexAccounts) history = observeAccount(history, codexAccount);
@@ -1042,6 +1060,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     if (config.launchAgents && config.openMode === 'exec') {
       launchEnv = await detectLaunchEnv({ ollama, home: config.sourceHome });
       launchDetected = true;
+      procesyProOtevreni.shellEnv = launchEnv.env || {};
       if (launchEnv.env?.CLAUDE_CONFIG_DIR) await connectors['claude-code']?.pridejKoren(path.join(launchEnv.env.CLAUDE_CONFIG_DIR, 'projects'));
       if (launchEnv.env?.CODEX_HOME) await connectors.codex?.pridejDomov(launchEnv.env.CODEX_HOME);
     } else launchEnv = { bins: dry ? DRY_BINS : {}, chatgptApp: dry, claudeApp: dry, ollama: await ollama.models() };
@@ -1147,8 +1166,12 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     const r = planOdpovedi(s, input, kontextOdpovedi());
     if (!r.ok) return { status: r.status, error: r.error, field: r.field, kod: r.kod };
     const plan = r.plan;
-    if (dry) return { ok: true, dry: true, plan: { argv: plan.argv, cwd: plan.cwd } };
-    const started = runs.start({ agent: plan.agent, label: plan.label, argv: plan.argv, cwd: plan.cwd, prompt: plan.prompt, sessionId: plan.sessionId, projectId: null });
+    // Odpověď běží v profilu konverzace, tedy pod její licencí, ne pod výchozím přihlášením.
+    const { nastav, zrus } = prostrediProfilu('claude-code', plan.profil, process.env);
+    if (dry) return { ok: true, dry: true, plan: { argv: plan.argv, cwd: plan.cwd, nastav, zrus } };
+    const env = { ...process.env, ...nastav };
+    for (const k of zrus) delete env[k];
+    const started = runs.start({ agent: plan.agent, label: plan.label, argv: plan.argv, cwd: plan.cwd, prompt: plan.prompt, sessionId: plan.sessionId, projectId: null, env });
     if (started.status === 'failed') return { status: 502, error: ui('{0} se nepodařilo spustit: {1}', plan.label, started.error) };
     const { logFile, ...run } = started;
     return { ok: true, run };
@@ -1652,8 +1675,9 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // spárování téže instalace její starý token zneplatní.
   async function pairExtension({ code, origin, installationId } = {}) {
     const pair = datastore.data.extensionPairing;
-    if (!pair || pair.expiresAt <= Date.now() || typeof code !== 'string' || code.length !== pair.code.length) return null;
-    const equal = crypto.timingSafeEqual(Buffer.from(code), Buffer.from(pair.code));
+    if (!pair || pair.expiresAt <= Date.now() || typeof code !== 'string') return null;
+    // Hashe mají vždy stejnou délku; samotný text s diakritikou by porovnání shodil výjimkou.
+    const equal = crypto.timingSafeEqual(Buffer.from(hashToken(code), 'hex'), Buffer.from(hashToken(pair.code), 'hex'));
     if (!equal || typeof origin !== 'string' || !EXTENSION_ORIGIN.test(origin)) return null;
     datastore.data.extensionPairing = null;
     return vydejTokenRozsireni(origin, installationId);
@@ -1772,7 +1796,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     if (ext.reason && !config.quiet) console.error('Agenteeq:', ext.reason);
     const whoami = hostIdentity ? Promise.resolve() : fullUserName().then((jmeno) => { if (jmeno) host.fullName = jmeno; });
     const launchReady = refreshLaunch().catch((err) => console.error('Agenteeq: zjištění spustitelných agentů selhalo:', err.message));
-    apps = dry ? ALL_APPS : config.openApps && config.openMode === 'exec' ? await detectApps() : {};
+    apps = dry ? ALL_APPS : config.openApps && config.openMode === 'exec' ? await detectApps({ home: config.sourceHome }) : {};
     const results = await Promise.allSettled(list.map((c) => c.start()));
     results.forEach((r, i) => { if (r.status === 'rejected') console.error(`Agenteeq: konektor ${list[i].id} selhal:`, r.reason?.message || r.reason); });
     // Okno se otevře hned, jakmile konektory načtou nedávné konverzace. Hledání nainstalovaných

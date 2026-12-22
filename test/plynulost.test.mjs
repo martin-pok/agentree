@@ -187,3 +187,10 @@ test('slučování přeskočí nezměněnou kartu s klíčem a pamatuje si, z ja
   assert.match(deti, /if \(html != null\) shoda\._sloucenoZ = html;/, 'sloučená karta si zapamatuje nové HTML');
   assert.match(deti, /a\.insertBefore\(n, kurzor\);\s*if \(html != null\) n\._sloucenoZ = html;/, 'nová karta si zapamatuje své HTML');
 });
+
+test('nezměněný řádek seznamu agentů se při živé události nerozebírá z HTML', async () => {
+  const ui = await zdroj('public/js/ui.js');
+  assert.match(ui, /zdroje\.get\(k\) === html \? `<i data-key="\$\{esc\(k\)\}" \$\{BEZE_ZMENY\}><\/i>` : html/);
+  const agenti = await zdroj('public/js/views/agents.js');
+  assert.match(agenti, /\{ pred: hlava, seznam \}/, 'Agenti předávají řádky zvlášť');
+});

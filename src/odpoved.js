@@ -45,6 +45,20 @@ export function beziVeSlozce(s, procesy) {
   return false;
 }
 
+/**
+ * Okno, ve kterém konverzace běží: { app, tty } nebo null, když se to neví. Panel (`tty`) jen když
+ * je proces jediný – ze dvou stejných nástrojů v jedné složce se správný poznat nedá.
+ */
+export function oknoKonverzace(s, procesy) {
+  const runtime = RUNTIME_KONVERZACE[s?.connector];
+  if (!Array.isArray(procesy)) return null;
+  const svoje = s?.proces ? procesy.filter((p) => p.pid === s.proces.pid)
+    : procesy.filter((p) => runtime && p.runtime === runtime && stejnaSlozka(p.cwd, s.cwd));
+  const aplikace = new Set(svoje.map((p) => p.aplikace || ''));
+  if (aplikace.size !== 1 || aplikace.has('')) return null;
+  return { app: svoje[0].aplikace, tty: svoje.length === 1 ? svoje[0].tty || '' : '' };
+}
+
 export function lzeOdpovedet(s, { procesy, behy = [], claude = null, dostupne = true, now = Date.now(), home = '', system } = {}) {
   if (!s || s.connector !== 'claude-code') {
     return { lze: false, kod: 'nastroj', proc: ui('Odpovídat z Agenteeq zatím jde jen v konverzacích Claude Code.') };
@@ -95,6 +109,7 @@ export function planOdpovedi(s, input, kontext) {
       prompt: text,
       sessionId: s.id,
       permission: opravneni,
+      profil: s.profil || null,
       argv: [kontext.claude, '-p', '--resume', s.localId, '--permission-mode', opravneni, '--', text],
     },
   };

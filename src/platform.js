@@ -139,8 +139,29 @@ export function slozkyZLsof(vystup) {
   return out;
 }
 
+// Aplikace, ve kterých na macOS běží příkazová řádka: `app` = jméno pro `open -a`. Klíč se hledá mezi
+// rodiči procesu agenta, jméno se nikdy nebere z výpisu. iTerm drží shelly v pomocníkovi iTermServer.
+export const APLIKACE_TERMINALU = [
+  { app: 'Terminal', test: /^\/.*\/Terminal\.app\/Contents\// },
+  { app: 'iTerm', test: /^\/.*\/(?:iTerm\.app\/Contents\/|iTermServer)/ },
+  ...['Warp', 'Ghostty', 'kitty', 'WezTerm', 'Alacritty', 'Hyper', 'Tabby', 'Zed', 'Cursor', 'Windsurf', 'Visual Studio Code', 'IntelliJ IDEA', 'PyCharm', 'WebStorm']
+    .map((app) => ({ app, test: new RegExp(`^/.*/${app}\\.app/Contents/`) })),
+];
+
+/** Ve které aplikaci proces běží: projde rodiče ve výpisu. '' = nezjištěno (tmux, ssh, jiný systém). */
+export function aplikaceProcesu(pid, podlePid) {
+  let p = podlePid.get(podlePid.get(pid)?.ppid);
+  for (let i = 0; p && i < 24; i++) {
+    const nalez = APLIKACE_TERMINALU.find((a) => a.test.test(p.args));
+    if (nalez) return nalez.app;
+    p = p.ppid === p.pid ? null : podlePid.get(p.ppid);
+  }
+  return '';
+}
+
 /**
- * Pracovní složka a vyžádané proměnné prostředí procesů: Map pid → { cwd, env }.
+ * Pracovní složka a vyžádané proměnné prostředí procesů: Map pid → { cwd, env, tty? }.
+ * `tty` (jen macOS) = terminálové zařízení procesu, podle něj se najde přesný panel (src/openers.js).
  * macOS: lsof a ps -E (jen procesy téhož uživatele). Linux: /proc. Windows: prázdné – bez nativního
  * kódu cizí proces nepřečteme a hádat nebudeme; volající se pak obejde bez složky.
  */
@@ -151,6 +172,11 @@ export async function detailyProcesu(pids, jmena = [], { runImpl = run, cti = fs
     const seznam = pids.join(',');
     const lsof = await runImpl('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', seznam], { timeout: 4000 });
     for (const [pid, cwd] of slozkyZLsof(lsof.stdout)) if (out.has(pid)) out.get(pid).cwd = cwd;
+    const tty = await runImpl('ps', ['-o', 'pid=,tty=', '-p', seznam], { timeout: 4000 });
+    for (const radek of String(tty.stdout || '').split('\n')) {
+      const m = /^\s*(\d+)\s+(ttys\d{1,5})\s*$/.exec(radek);
+      if (m && out.has(Number(m[1]))) out.get(Number(m[1])).tty = `/dev/${m[2]}`;
+    }
     if (jmena.length) {
       const ps = await runImpl('ps', ['-wwE', '-o', 'pid=,command=', '-p', seznam], { timeout: 4000 });
       for (const radek of String(ps.stdout || '').split('\n')) {
@@ -276,7 +302,7 @@ export const jeAbsolutniCesta = (p) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(String(p
  * jen skončí chybou a nic dalšího se nespustí. -LiteralPath, aby `[ ]` ve jméně nebyly zástupné
  * znaky. Na skutečném Windows neověřeno (docs/CONNECTORS.md).
  */
-export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM) {
+export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM, profil = null) {
   const cil = String(slozka || '');
   if (!cil || /[\r\n\0]/.test(cil)) return null;
   const holy = (a) => /^[\w.-]+$/.test(String(a));
@@ -284,9 +310,42 @@ export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM) {
     if (cil.includes('"') || !args.every(holy)) return null;
     // \u0060 = zpětný apostrof, únikový znak PowerShellu; \u201c–\u201e typografické uvozovky.
     const uvnitr = cil.replace(/[\u0060$\u201c\u201d\u201e]/g, (z) => '\u0060' + z);
-    return `Set-Location -LiteralPath "${uvnitr}"; ${[program, ...args].join(' ')}`;
+    const prikaz = prikazSProfilem([program, ...args].join(' '), profil, system);
+    return prikaz && `Set-Location -LiteralPath "${uvnitr}"; ${prikaz}`;
   }
-  return `cd ${shellQuote(cil)} && ${[program, ...args.map((a) => (holy(a) ? a : shellQuote(a)))].join(' ')}`;
+  const prikaz = prikazSProfilem([program, ...args.map((a) => (holy(a) ? a : shellQuote(a)))].join(' '), profil, system);
+  return prikaz && `cd ${shellQuote(cil)} && ${prikaz}`;
+}
+
+// Profil nástroje = složka s přihlášením a konverzacemi. Druhá licence mívá vlastní.
+export const PROMENNA_PROFILU = { 'claude-code': 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME' };
+
+/**
+ * Co změnit v prostředí, aby nástroj pokračoval v profilu, ze kterého konverzace je. Bez toho by
+ * `claude --resume` hledal konverzaci druhé licence ve výchozím profilu, tedy pod cizím účtem.
+ * `profil` = { domov, vychozi } z konektoru, `env` = prostředí, ve kterém se příkaz spustí.
+ * Výchozí profil proměnnou nenastavuje (Claude Code s ní hledá jiné přihlášení), jen ruší cizí.
+ * Vrací { nastav: { PROMĚNNÁ: složka }, zrus: [PROMĚNNÁ] }.
+ */
+export function prostrediProfilu(connector, profil, env = {}) {
+  const promenna = PROMENNA_PROFILU[connector];
+  if (!promenna || !profil?.domov) return { nastav: {}, zrus: [] };
+  if (!profil.vychozi) return { nastav: { [promenna]: profil.domov }, zrus: [] };
+  const jina = env?.[promenna] && path.resolve(env[promenna]) !== path.resolve(profil.domov);
+  return { nastav: {}, zrus: jina ? [promenna] : [] };
+}
+
+/** Příkaz pro terminál doplněný o profil (výsledek prostrediProfilu). null = bezpečně složit nejde. */
+export function prikazSProfilem(prikaz, profil, system = SYSTEM) {
+  const nastav = Object.entries(profil?.nastav || {});
+  const zrus = profil?.zrus || [];
+  if (nastav.some(([, v]) => /[\r\n\0]/.test(v) || (system === 'windows' && v.includes('"')))) return null;
+  if (system === 'windows') {
+    return [...zrus.map((k) => `Remove-Item Env:${k} -ErrorAction SilentlyContinue; `),
+      ...nastav.map(([k, v]) => `$env:${k} = "${v.replace(/[\u0060$\u201c\u201d\u201e]/g, (z) => '\u0060' + z)}"; `), prikaz].join('');
+  }
+  // `unset`, ne `env -u`: program smí být v shellu jen zástupce (alias starší instalace Claude Code).
+  return [...(zrus.length ? [`unset ${zrus.join(' ')} && `] : []), ...nastav.map(([k, v]) => `${k}=${shellQuote(v)} `), prikaz].join('');
 }
 
 /** Příkaz, kterým se v systému hledá program v PATH. */

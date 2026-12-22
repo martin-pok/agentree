@@ -99,6 +99,8 @@ nikdy „nic neběží“ – rozdíl mezi selháním zjišťování a zjištěn
 | Cokoli se složkou projektu | „Otevřít složku“ ve Finderu | – | 🧪 |
 
 - Nabídku akcí (`session.open`) počítá server podle nainstalovaných aplikací (`/Applications/*.app`) a CLI v PATH přihlašovacího shellu.
+- **Okno běžícího agenta (0.47.10):** aplikace se pozná podle rodičů procesu ve výpisu `ps` (pevný seznam `src/platform.js#APLIKACE_TERMINALU`). V Terminálu a iTermu se panel hledá podle terminálového zařízení (`ps -o tty=`) přes AppleScript, jen když ve složce běží jediný takový proces. Jinak, a při odmítnuté Automatizaci, se přepne jen do aplikace. V tmuxu a přes SSH se okno nepozná a přepne se do Terminálu. 🧪 Beta: ověřeno testy, na skutečném Macu zatím ne.
+- **Profil konverzace (0.47.10):** konverzace z `CLAUDE_CONFIG_DIR` nebo `CODEX_HOME` pokračuje se stejnou proměnnou (`src/platform.js#prostrediProfilu`). Odkaz `codex://` se u jiného než výchozího profilu nenabízí.
 - Terminál se ovládá přes AppleScript (Terminal.app). Při prvním použití se macOS zeptá na povolení **Automatizace**; odmítnutí vrátí srozumitelnou chybu s návodem.
 - Loga služeb: `public/logos/` z `@lobehub/icons-static-svg` 1.95.0 (MIT), používaná jen k označení napojených služeb.
 
@@ -185,6 +187,7 @@ ve složce, o které Agenteeq neví. Proto:
 - **Chyba API mimo limit (od 0.46.28):** `isApiErrorMessage` bez `quotaLimits` a bez textu limitu (500, přetížení 529, vypršelé přihlášení, příliš dlouhý prompt, nízký kredit) ukončí tah se stavem **selhalo** (`failure.kind: 'chyba'`, důvod = text chyby) – dřív z toho bylo „Hotovo, čeká na další zadání“. Selhání zruší nové zadání nebo úspěšná odpověď; chyba pomocníka zapsaná v rodičovském přepisu (`isSidechain`) rodiče neshazuje. Text „Request was aborted.“ se bere jako přerušení, ne selhání 🧪 (tvar podle hlášky Claude Code, na skutečném přepisu neověřený).
 - **Potřebuje rozhodnutí:** `AskUserQuestion` bez výsledku, `ExitPlanMode` bez výsledku; s hooky `Notification` typu `permission_prompt` / `elicitation_dialog`.
   - Do přepisu jde u `AskUserQuestion` i znění otázek a popisky nabízených možností (`input.questions[].question`, `input.questions[].options[].label` → `TranscriptEntry.questions`, max. 4 otázky po 8 možnostech). Popisky možností se čtou podle schématu nástroje; na skutečném přepisu z vývojového Macu zatím ověřené nejsou – chybí-li, ukáže se jen otázka.
+- **Licence po přepnutí účtu (0.47.10):** v profilu se pamatuje, který účet byl kdy ověřený (`src/provider-accounts.js#zapisUcetProfilu`), a konverzace se přiřadí podle poslední aktivity. Mezi posledním ověřením starého a prvním ověřením nového účtu zůstane bez licence. Hranice: přepnutí, ke kterému došlo dřív, než Agenteeq profil poprvé ověřil, se poznat nedá.
 - **Limity – odmítnutí od serveru (`quotaLimits`, od 0.35.0):** chyba API 429 (`isApiErrorMessage: true`, `apiErrorStatus: 429`, `error: "rate_limit"`) nese v přepisu objekt `quotaLimits` `{ status, resetsAt, rateLimitType, overageStatus, overageDisabledReason, isUsingOverage, unifiedRateLimitFallbackAvailable, upgradePaths[] }`. Zapisuje ho Claude Code v Terminálu i v Claude Desktopu → Code (`entrypoint: "claude-desktop"`), kde stavový řádek nikdy neběží – proto je to pro Desktop jediný přesný zdroj okna. Ověřeno na skutečných přepisech (4. 10. 2026, jen metadata): 47 záznamů, všechny `rateLimitType: "five_hour"`, `status: "rejected"`, `resetsAt` v epoch sekundách, `isUsingOverage: false`, `overageDisabledReason: "org_level_disabled"`.
   - `quotaLimit()` z něj udělá okno `claude:<druh>:quota`, `source: 'transcript-quota'`, vyčerpáno (100 %), `resetsAt` = přesně `resetsAt × 1000`, `at` = čas záznamu. Jen `status: "rejected"`; jiný stav (varování) se nezapisuje. `resetsAt` jiného tvaru než celé číslo v sekundách = čas obnovy neznámý.
   - Druhy: `five_hour` → „Limit 5 h“, `seven_day` → „Týdenní limit“ (✅ ověřené jen `five_hour`; 🧪 `seven_day`, `seven_day_opus`, `seven_day_sonnet`, `overage` podle typu `rateLimitType` v Claude Agent SDK, na skutečném účtu zatím neviděné). Neznámý druh = obecný „Limit využití“ bez délky okna, nic se nedomýšlí. `overage` je vyčerpané extra usage → druh `spend`, ne okno plánu.
@@ -375,13 +378,16 @@ ve složce, o které Agenteeq neví. Proto:
 
 ### GitHub Copilot ve VS Code – `src/connectors/copilot.js` 🧪
 
-- **Zdroj:** `~/Library/Application Support/Code/User/workspaceStorage/*/chatSessions/*.json` a `globalStorage/emptyWindowChatSessions/*.json` (i `Code - Insiders`).
+- **Zdroj:** `~/Library/Application Support/Code/User/workspaceStorage/*/chatSessions/*.{json,jsonl}` a `globalStorage/emptyWindowChatSessions/*.{json,jsonl}` (i `Code - Insiders`).
 - **Použitá pole:** `sessionId`, `creationDate`, `lastMessageDate`, `customTitle`, `requests[].message.text`, `requests[].response[]` (`value`, `markdownContent`, `toolInvocationSerialized`), `requests[].result` (dokončeno), `modelId`.
-- **Ověření:** potvrzena jen horní úroveň prázdného souboru (`version: 3`). Nové verze VS Code mohou používat `.jsonl` – zatím nepodporováno.
+- **Nový formát `.jsonl`** (výchozí v aktuálním VS Code): první řádek je celý stav, další řádky jen úpravy. Čte ho `slozZaznamVsCode`; tvar i význam `modelState` (běží, hotovo, zrušeno, selhalo, čeká) jsou převzaté ze zdrojového kódu VS Code (22. 12. 2026). Existují-li oba soubory, platí `.jsonl`. Hlídá `test/copilot-vscode-zaznam.test.mjs`.
+- **Ověření:** na skutečné konverzaci zatím ne. Kdy přesně VS Code soubor během běhu přepíše, jsme neměřili; stav proto může být opožděný a čekání nese čas, ze kterého je.
 
 ### GitHub Copilot CLI – `src/connectors/copilot.js` 🧪
 
-- **Zdroj:** `~/.copilot/session-state/**/*.jsonl`. Události `session.start`, `user.message`, `assistant.message`, `tool.execution_start`, `assistant.turn_end`, `session.idle`, usage. Tolerantní parser; na vývojovém Macu bez uložených sessions.
+- **Zdroj:** `~/.copilot/session-state/**/*.jsonl`. Tvar událostí je převzatý z typů oficiálního balíčku `@github/copilot-sdk` 1.0.34 (22. 12. 2026); na skutečné konverzaci zatím neověřeno.
+- **Stavy:** `assistant.turn_end` uzavírá jedno volání modelu, ne zadání – hotovo je až po odpovědi bez `toolRequests`. `permission.requested` / `permission.completed` a nástroj `ask_user` = čeká na tebe, `session.error` = selhalo (`quota` a `rate_limit` = limit), `abort` = přerušeno, `session.shutdown` = ukončeno. Události pomocných agentů (`agentId`) stav hlavního agenta nemění. Hlídá `test/copilot-cli-stavy.test.mjs`.
+- **Co na disku není:** `session.idle`, `assistant.usage` a `user_input.requested` jsou dočasné a neukládají se; tokeny proto u novějších verzí mohou chybět.
 
 ### Gemini CLI a Qwen Code – `src/connectors/gemini-family.js` 🧪
 
@@ -392,6 +398,7 @@ ne odhadnutý. Hlídá ho `test/gemini-qwen.test.mjs`.
   První řádek jsou metadata (`sessionId`, `projectHash`, `startTime`), pak zprávy s `id`; tentýž `id`
   znovu = novější verze téže zprávy (tokeny se dopisují až po dokončení), platí poslední. `$set.messages`
   nahradí historii, `$rewindTo` ji zkrátí. Pomocní agenti leží v `chats/<rodič>/*.jsonl` a patří pod rodiče.
+- **Gemini CLI – stavy:** hotovo je až po odpovědi bez `toolCalls` (výsledek nástroje se připíše k téže zprávě a další odpověď je nová). `error` uprostřed tahu = selhalo, samé `cancelled` nástroje = přerušeno, `info` a `warning` stav nemění. Vyčerpaný limit se od jiné chyby odlišit nedá.
 - **Gemini CLI – tokeny:** vstup = `input − cached + tool`, výstup = `output + thoughts`, cache zvlášť.
 - **Qwen Code – zdroj:** `~/.qwen/projects/<projekt>/chats/*.jsonl`, strom záznamů (`uuid`, `parentUuid`,
   `type` user/assistant/tool_result/system, `message.parts`, `usageMetadata`). Soubory `*.runtime.json`
@@ -488,11 +495,20 @@ totéž pravidlo: co není ověřené na skutečných datech, je **Beta**.
   Codexu z `~/.codex/sessions` (`originator: "Codex Desktop"`); session se jmenuje „Codex · aplikace“,
   protože z přepisu nejde poznat, jestli šlo o Codex.app, nebo ChatGPT.app.
 - **Codex Cloud (`codex-cloud`):** vzdálené běhy z nativní aplikace nemají na Macu místní JSONL.
-  Agenteeq je proto pravidelně načítá oficiálním `codex cloud list --json` přes přihlášení CLI
-  ke stejnému účtu. Zobrazuje název, stav a odkaz; vzdálený přepis ani tokeny z tohoto seznamu
-  nedostává. Pokud příkaz selže nebo přihlášení chybí, zdroj je ve stavu chyba. Běh se neodvozuje
-  z pouhého otevřeného okna aplikace. **Beta:** načtení běhu z účtu nativní aplikace
-  ještě nebylo ověřeno na Macu vlastníka; do té doby nelze zaručit pokrytí všech běhů.
+  Agenteeq je proto načítá oficiálním `codex cloud list --json` přes přihlášení CLI ke stejnému účtu.
+  Zobrazuje název, stav a odkaz; vzdálený přepis ani tokeny z tohoto seznamu nedostává. Čte se každý
+  známý domov Codexu (`CODEX_HOME`) zvlášť, úloha dostane licenci účtu svého domova a výpadek jednoho
+  účtu je chyba zdroje, i když druhý odpovídá. Stavy jsou `pending` / `ready` / `applied` / `error`
+  (zdrojový kód Codexu, `rust-v0.174.0`).
+  **Codex od verze 0.175 příkaz `codex cloud` nemá** (ověřeno 22. 12. 2026 na binárce 0.179.0 pro
+  Linux: `unrecognized subcommand 'cloud'`; ve zdroji je naposledy v 0.174.0). Nahradil ho přepínač
+  `--cloud` pro interaktivní terminál, seznam pro jiné programy zatím nenabízí. Agenteeq to
+  v Nastavení řekne a příkaz zkouší jen jednou za hodinu nebo po změně programu. Cloudovou úlohu
+  otevřenou na chatgpt.com/codex dál vidí rozšíření prohlížeče. **Beta:** načtení běhu z účtu nativní
+  aplikace nebylo ověřeno na Macu vlastníka; pokrytí všech běhů nelze zaručit.
+- **Licence konverzací Codexu:** přepis nese jen domov, ne účet. Konverzace dostane účet přihlášený
+  v témže domově (`account/rateLimits/read`), jen když pokračovala po posledním zápisu `auth.json`.
+  Starší zůstává bez licence, protože mohla patřit dřív přihlášenému účtu.
 
 ### Běžící agenti bez čitelného přepisu (od 0.46.51) 🧪 Beta
 

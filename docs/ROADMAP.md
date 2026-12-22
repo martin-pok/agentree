@@ -1,6 +1,18 @@
 # Roadmapa Agenteeq
 
-## Aktuální fronta — audit 30. 10. 2026
+## Stav k 22. 12. 2026
+
+| Co | Stav |
+|---|---|
+| Stable (Latest) | v0.47.8, 20. 12. 2026 |
+| Preview | v0.47.9, 20. 12. 2026 |
+| Chystá se | v0.47.10 Preview: správné okno, správný účet |
+| Další cíl | [0.48.0 – plán s kritérii přijetí](PLAN-0.48.0.md) |
+| Chrome Web Store | veřejná 0.46.55, odloženo do chvíle, kdy vlastník založí přístupy (#172) |
+
+Priorita je desktopová aplikace (macOS, Windows), potom rozšíření. Web se mění jen kvůli pravdivosti. Níže datované zápisy jsou historie.
+
+## Fronta z auditu 30. 10. 2026 (historie)
 
 Zdroj pravdy: [plný audit appky, rozšíření a webu](PRODUCT-AUDIT-2026-10-30.md). Vydané Preview je **0.46.88** (8. 11. 2026, 8 příloh, SHA-256 ověřeno proti otiskům GitHubu; obsahuje i 0.46.87), předchozí **0.46.86** (publikace 41084284085), Stable Latest **0.46.58**, veřejný Chrome Store stále **0.46.55**. Repozitář je veřejný. Produkční web odpovídá main `95093a1`.
 
@@ -54,7 +66,7 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 **Stav 24. 10. 2026:** připravuje se Preview `v0.46.72` (bubliny po větách); `v0.46.71` je Preview (cloudoví agenti Claude, aktualizace sama, barvy, přepis z pracovní kopie); `v0.46.70` je veřejné Preview (generátor nápadů, vyrovnaný layout); `v0.46.69` je veřejné Preview (chaty z aplikace ChatGPT pro Mac, Beta); `v0.46.68` je veřejné Preview (přepis cloudového běhu, mřížka, nabídky); `v0.46.67` je veřejné Preview (výchozí „V aplikaci“, oblečení zezadu); `v0.46.66` je veřejné Preview (pestřejší flákání, plynulé přesouvání karet); `v0.46.64` (tečka stavu na ikoně rozšíření) je veřejné Preview; `v0.46.63` (roboti v dílně a detekce cloudových běhů Codexu z v0.46.62) je veřejné Preview. Veřejné Preview `v0.46.61` tuto kritickou opravu neobsahuje. [`v0.46.60`](https://github.com/martin-pok/agentree/releases/tag/v0.46.60) je veřejné Preview ze SHA `90229c0` po 8/8 CI, auditu osmi příloh a úspěšném publikačním workflow. Na Macu vlastníka běží 0.46.60; předchozí 0.46.58 a data byla zálohována, projekty, upozornění, párování a nastavení zůstaly zachované. [`v0.46.58`](https://github.com/martin-pok/agentree/releases/tag/v0.46.58) zůstává Stable Latest. Úplné Mac/Chrome/Windows UAT zůstává otevřené; viz [RELEASE-READINESS.md](RELEASE-READINESS.md).
 
-**P0 Codex Cloud na Macu vlastníka:** Ověřit, že přihlášení nativní Codex.app zpřístupní `codex cloud list --json` z procesu Agenteeq a že právě běžící cloudová úloha se do 20 s ukáže v Přehledu se správným stavem a odkazem. Bez tohoto ověření zůstává konektor Beta a vydání nesmí slibovat detekci každého běhu.
+**Codex Cloud (stav 22. 12. 2026):** Codex od 0.175 příkaz `codex cloud` nemá a náhrada `codex agents --cloud` funguje jen v interaktivním terminálu. Strojově čitelný oficiální seznam neexistuje; úlohy jsou vidět přes rozšíření na chatgpt.com/codex. Konektor to hlásí pravdivě a zůstává Beta. Sleduje [plán 0.48.0](PLAN-0.48.0.md).
 
 **P0 dostupnost upgradu staré instalace:** Na tomto Macu je potvrzen přechod z nainstalované 0.46.58 na 0.46.60 a běh aplikace. Přesný uživatelský průchod updaterem během uzamčení Macu nebyl pozorován. Stable kanál nadále nabízí 0.46.58.
 
@@ -66,9 +78,11 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 **Historický zablokovaný Draft v0.46.11 (nikoli nejnovější kandidát).** Anotovaný tag `v0.46.11` na `1e72a0057637ad249e70388444346a80526e7083`; přesné [CI 8/8](https://github.com/martin-pok/agentree/actions/runs/38430918556); úspěšný [release build + nezávislý byte audit](https://github.com/martin-pok/agentree/actions/runs/38432569881): soukromý Draft ID `411899483` s 8 přílohami, SHA-256 skutečně stažených bajtů **8/8 vůči GitHub API a 7/7 vůči manifestu** (report ID `11831787377`). [PR #216](https://github.com/martin-pok/agentree/pull/216) opravila ruční publishing REST workflow a byla sloučena v `af3c1fa`, [8/8 main CI](https://github.com/martin-pok/agentree/actions/runs/38440054592). **Dílčí fyzické Mac UAT 13. 10. proběhlo:** instalace z ověřeného DMG, start/restart, stávající účet, upozornění a projekty obstály; přesný rozsah a Gatekeeper `rejected` jsou v [RELEASE-READINESS.md](RELEASE-READINESS.md). Čistý Finder/Gatekeeper onboarding, nové Google OAuth, Chrome/Windows a úplné UAT jsou stále otevřené. PWA/Apple PNG v tomto neměnném Draftu mají staré proporce a fialovou anténu; [oprava #231](https://github.com/martin-pok/agentree/pull/231) vyžaduje nový binární kandidát. `v0.46.11` nezveřejňovat. Veřejné Preview je od 14. 10. `v0.46.12` (viz níže; předtím `v0.46.6`), Stable Latest `v0.46.0`, veřejný Chrome Store `0.31.4`.
 
-## Právě teď — 0.46.89 Preview vydané, dál spolehlivost detekce
+## Právě teď — 0.47.10 Preview, potom 0.48.0
 
-**Kandidát v0.47.9 Preview:** aktualizace přežijí přejmenování projektu (#437); vydat před přejmenováním repozitáře.
+**Kandidát v0.47.10 Preview:** klik do okna, kde agent opravdu běží; druhá licence pokračuje ve svém profilu; přepnutí účtu nemíchá historii; pravdivý stav Codex Cloudu; plynulejší seznam (#444, #401).
+
+**v0.47.9 Preview (zveřejněno 20. 12. 2026, build 50625836524, audit příloh 50651810734):** aktualizace přežijí přejmenování projektu (#437).
 
 **v0.47.8 Stable (Latest) – kanál Stable i 0.47.8 Preview, zveřejněno 20. 12. 2026, audit příloh prošel:** pomocní agenti a jejich stav, úlohy Codexu na pozadí, srozumitelná aktivita, aktualizace Preview najde nejnovější balíček; obsahuje i nevydanou 0.47.7 (plastičtí roboti).
 

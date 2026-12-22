@@ -271,7 +271,7 @@ test('podrobnosti procesu na macOS se skládají z lsof a ps -E', async () => {
   };
   const d = await detailyProcesu([7], ['CLAUDE_CONFIG_DIR'], { runImpl, jeMac: true, jeWindows: false });
   assert.deepEqual(d.get(7), { cwd: '/Users/eva/web', env: { CLAUDE_CONFIG_DIR: '/Users/eva/cfg' } });
-  assert.deepEqual(volani, ['lsof', 'ps']);
+  assert.deepEqual(volani, ['lsof', 'ps', 'ps']);
   const win = await detailyProcesu([7], ['X'], { runImpl, jeMac: false, jeWindows: true });
   assert.deepEqual(win.get(7), { cwd: '', env: {} }, 'Windows: nic se nehádá');
 });

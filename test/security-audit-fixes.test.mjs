@@ -160,6 +160,10 @@ test('s klíčem okna dál fungují hooky, ingest z rozšíření i párování 
     assert.ok([200, 202, 204].includes(shTokenem.status), `hook s tokenem: ${shTokenem.status}`);
     const parovani = await post('/api/extension/pair', { 'X-Agenteeq-Pair-Code': 'neplatny-kod-1234567' }, {});
     assert.doesNotMatch(await parovani.text(), /klíč okna/, 'párování rozšíření se dostane až ke kontrole kódu, ne ke klíči okna');
+    // Kód stejně dlouhý jako platný, ale s diakritikou, dřív shodil porovnání výjimkou (500).
+    await t.app.createExtensionPairCode();
+    const diakritika = await post('/api/extension/pair', { Origin: `chrome-extension://${'a'.repeat(32)}`, 'X-Agenteeq-Pair-Code': 'é'.repeat(16) }, {});
+    assert.equal(diakritika.status, 401);
     const kodBezKlice = await post('/api/extension/pair-code', { 'X-Agenteeq': '1' }, {});
     assert.equal(kodBezKlice.status, 403, 'vytvořit párovací kód smí jen okno s klíčem');
     const kodSKlicem = await post('/api/extension/pair-code', { 'X-Agenteeq': '1', 'X-Agenteeq-Key': 'h'.repeat(40) }, {});

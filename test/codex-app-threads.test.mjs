@@ -15,7 +15,7 @@ test('Codex app thread is discovered without a rollout and remains honest about 
   const store = new Store({ config: { windowDays: 30 } });
   const connector = createCodexAppThreadsConnector({ store, config: { sourceHome: '/Users/me', windowDays: 30 },
     codexCloudBin: () => '/Applications/Codex.app/Contents/Resources/codex',
-    codexCloudHome: () => '/Users/me/.codex', readThreads: async () => [thread] });
+    codexHomes: () => ['/Users/me/.codex'], readThreads: async () => [thread] });
   await connector.scan();
   const s = store.summary(`codex:${id}`);
   assert.equal(s.title, 'LATEST AG');
@@ -33,7 +33,7 @@ test('Codex app thread index never overwrites a local transcript', async () => {
   s.lastAt = now;
   store.commit(s);
   const connector = createCodexAppThreadsConnector({ store, config: { sourceHome: '/Users/me', windowDays: 30 },
-    codexCloudBin: () => 'codex', codexCloudHome: () => '/Users/me/.codex', readThreads: async () => [thread] });
+    codexCloudBin: () => 'codex', codexHomes: () => ['/Users/me/.codex'], readThreads: async () => [thread] });
   await connector.scan();
   assert.equal(store.summary(`codex:${id}`).title, 'Real rollout title');
   assert.equal(store.summary(`codex:${id}`).metadataOnly, false);
@@ -84,7 +84,7 @@ test('Codex app thread beyond first 100 entries is discovered through every inde
   assert.equal(requests.find(r => r.params?.cursor)?.params.cursor, 'synthetic-page-2');
   const store = new Store({ config: { windowDays: 30 } });
   const connector = createCodexAppThreadsConnector({ store, config: { sourceHome: '/synthetic', windowDays: 30 },
-    codexCloudBin: () => 'codex', codexCloudHome: () => '/synthetic/.codex', readThreads: async () => data });
+    codexCloudBin: () => 'codex', codexHomes: () => ['/synthetic/.codex'], readThreads: async () => data });
   await connector.scan();
   assert.equal(store.summary(`codex:${id}`).title, older.name);
 });
