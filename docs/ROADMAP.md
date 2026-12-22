@@ -12,7 +12,9 @@
 
 Priorita je desktopová aplikace (macOS, Windows), potom rozšíření. Web se mění jen kvůli pravdivosti. Níže datované zápisy jsou historie.
 
-## Přístup z telefonu: návrh, čeká na rozhodnutí vlastníka (22. 12. 2026)
+## Přístup z telefonu: ODLOŽENO vlastníkem (22. 12. 2026)
+
+**Rozhodnutí vlastníka:** rozšíření účtu Agenteeq zatím nestavět, jen dál vydávat nové verze. Přihlášení zůstává výhradně přes Google. Bez nového pokynu neměnit účet, rozsah dat v cloudu ani Tailscale. Níže je jen podklad.
 
 Otázka vlastníka: potřebujeme Tailscale, když budeme mít Apple Developer ID a můžeme udělat mobilní aplikaci?
 
