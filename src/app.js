@@ -65,6 +65,7 @@ import { ui } from './texty.js';
 import { ze } from '../public/js/predlozky.js';
 import { UpdateService, compareVersions } from './updates.js';
 import { prehledProRozsireni } from './prehled-rozsireni.js';
+import { coNevim as coNevimZKonektoru } from '../public/js/agent-selection.js';
 import { watchExactFile } from './watch.js';
 
 export const BIN_PATH = path.join(ROOT_DIR, 'bin', 'agenteeq.mjs');
@@ -1642,10 +1643,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // Volá se po každém požadavku, který prokázal token rozšíření. Na disk jen při změně nebo jednou
   // za minutu, aby konverzace posílaná každých pár sekund nezapisovala pořád dokola.
   // Co se teď nepodařilo zjistit. Lišta i rozšíření podle toho nesmějí tvrdit „nikdo nepracuje“.
-  function coNevim() {
-    const stav = (id) => connectors[id]?.status?.() || {};
-    return { procesyNevim: stav('processes').state === 'error', cloudNevim: Boolean(stav('claude-desktop-code').cloudNevim) };
-  }
+  const coNevim = () => coNevimZKonektoru(connectorList());
 
   function extensionSeen(body, now = Date.now()) {
     const e = datastore.data.extension;

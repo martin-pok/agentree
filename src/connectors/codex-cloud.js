@@ -171,7 +171,8 @@ export function createCodexCloudConnector({ store, config, bin = () => null,
     if (bezProgramu) return { state: 'missing', detail: ui('Spustitelný Codex není dostupný.') };
     if (chybiPrikaz) return { state: 'missing', detail: ui('Tahle verze Codexu už cloudové úlohy vypsat neumí (od verze 0.175). Úlohu otevřenou na chatgpt.com/codex uvidíš přes rozšíření prohlížeče.') };
     // Jeden nečitelný účet je chyba, i když druhý odpovídá: jinak by jeho úlohy tiše chyběly.
-    if (chyby.size) return { state: 'error', detail: [...chyby.values()][0] };
+    // `cloudNevim` jen u toho, kdo cloudové úlohy opravdu má; bez nich by přehled hlásil výpadek napořád.
+    if (chyby.size) return { state: 'error', cloudNevim: ulohy.size > 0, detail: [...chyby.values()][0] };
     if (lastSuccessAt) return { state: 'connected', detail: ui('Cloudové úlohy Codexu: {0}. Poslední načtení {1}.', ulohy.size, new Date(lastSuccessAt).toLocaleTimeString('cs-CZ')) };
     return { state: bin() ? 'idle' : 'missing', detail: ui('Čekám na první načtení cloudových úloh Codexu.') };
   }

@@ -5,8 +5,8 @@
 | Co | Stav |
 |---|---|
 | Stable (Latest) | v0.47.8, 20. 12. 2026 |
-| Preview | v0.47.9, 20. 12. 2026 |
-| Chystá se | v0.47.10 Preview: správné okno, správný účet; potom v0.47.11: plynulejší seznam, poctivější lišta |
+| Preview | v0.47.10, 22. 12. 2026 |
+| Chystá se | v0.47.11 Preview: plynulejší seznam, poctivější lišta |
 | Další cíl | [0.48.0 – plán s kritérii přijetí](PLAN-0.48.0.md) |
 | Chrome Web Store | veřejná 0.46.55, odloženo do chvíle, kdy vlastník založí přístupy (#172) |
 
@@ -78,11 +78,11 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 **Historický zablokovaný Draft v0.46.11 (nikoli nejnovější kandidát).** Anotovaný tag `v0.46.11` na `1e72a0057637ad249e70388444346a80526e7083`; přesné [CI 8/8](https://github.com/martin-pok/agentree/actions/runs/38430918556); úspěšný [release build + nezávislý byte audit](https://github.com/martin-pok/agentree/actions/runs/38432569881): soukromý Draft ID `411899483` s 8 přílohami, SHA-256 skutečně stažených bajtů **8/8 vůči GitHub API a 7/7 vůči manifestu** (report ID `11831787377`). [PR #216](https://github.com/martin-pok/agentree/pull/216) opravila ruční publishing REST workflow a byla sloučena v `af3c1fa`, [8/8 main CI](https://github.com/martin-pok/agentree/actions/runs/38440054592). **Dílčí fyzické Mac UAT 13. 10. proběhlo:** instalace z ověřeného DMG, start/restart, stávající účet, upozornění a projekty obstály; přesný rozsah a Gatekeeper `rejected` jsou v [RELEASE-READINESS.md](RELEASE-READINESS.md). Čistý Finder/Gatekeeper onboarding, nové Google OAuth, Chrome/Windows a úplné UAT jsou stále otevřené. PWA/Apple PNG v tomto neměnném Draftu mají staré proporce a fialovou anténu; [oprava #231](https://github.com/martin-pok/agentree/pull/231) vyžaduje nový binární kandidát. `v0.46.11` nezveřejňovat. Veřejné Preview je od 14. 10. `v0.46.12` (viz níže; předtím `v0.46.6`), Stable Latest `v0.46.0`, veřejný Chrome Store `0.31.4`.
 
-## Právě teď — 0.47.10 Preview, 0.47.11, potom 0.48.0
+## Právě teď — 0.47.11 Preview, potom 0.48.0
 
 **Kandidát v0.47.11 Preview:** živá změna nepřepočítává celý seznam (#401); lišta a rozšíření přiznají nezjištěný stav; stavy Qwen Code.
 
-**Kandidát v0.47.10 Preview:** klik do okna, kde agent opravdu běží; druhá licence pokračuje ve svém profilu; přepnutí účtu nemíchá historii; pravdivý stav Codex Cloudu; plynulejší seznam (#444, #401).
+**v0.47.10 Preview (zveřejněno 22. 12. 2026, build 51073862498 s auditem příloh):** klik do okna, kde agent opravdu běží; druhá licence pokračuje ve svém profilu; přepnutí účtu nemíchá historii; pravdivý stav Codex Cloudu; plynulejší seznam (#444, #401).
 
 **v0.47.9 Preview (zveřejněno 20. 12. 2026, build 50625836524, audit příloh 50651810734):** aktualizace přežijí přejmenování projektu (#437).
 

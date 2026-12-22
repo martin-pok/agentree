@@ -19,7 +19,7 @@ test('rozšíření: souhrn stavu, rozhodnutí a pracujících bez přepisu a ce
 test('rozšíření: nepodařilo se zjistit ≠ nic neběží; klidný stav', () => {
   assert.equal(prehledProRozsireni([], { procesyNevim: true }).zdravi.stav, 'nevim');
   assert.match(prehledProRozsireni([], { procesyNevim: true }).zdravi.veta, /Nepodařilo se zjistit/);
-  const cloud = prehledProRozsireni([], { cloudNevim: true }).zdravi;
+  const cloud = prehledProRozsireni([], { cloudNevim: 'Přihlášení vypršelo' }).zdravi;
   assert.deepEqual([cloud.stav, cloud.cloudNevim, cloud.veta], ['nevim', true, 'Agenty v cloudu teď nevidím'], 'nedostupný cloud není „nikdo nepracuje“');
   assert.equal(prehledProRozsireni([s('b1', 'working')]).zdravi.veta, 'Vše běží v pořádku');
   assert.equal(prehledProRozsireni([]).zdravi.veta, 'V pořádku, nikdo nepracuje');

@@ -7,7 +7,7 @@
 ### 1. Žádný běžící agent nechybí a stav je pravda
 - [x] Codex Cloud hlásí skutečný důvod, když seznam úloh není dostupný, a dokončenou úlohu jako hotovou (0.47.10).
 - [ ] Každý konektor má test pro všechny stavy: pracuje, čeká na tebe, hotovo, selhalo, limit, nezjištěno.
-- [ ] Zastaralý údaj je vždy označený časem; výpadek zdroje se nikdy neukáže jako „nic neběží“ (lišta a rozšíření hotové v 0.47.11, zbývá projít jednotlivé konektory).
+- [ ] Zastaralý údaj je vždy označený časem; výpadek zdroje se nikdy neukáže jako „nic neběží“ (0.47.11: Přehled, lišta i rozšíření berou totéž z `coNevim`; zbývá ChatGPT a Gemini/Qwen).
 - [x] Tatáž konverzace viděná ze dvou zdrojů (místní, cloud, web) je v seznamu jednou.
 
 ### 2. Jedním klikem na správné místo

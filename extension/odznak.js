@@ -17,7 +17,7 @@
     if (z.cekaNaTebe) return { ton: 'need', veta: tvar(z.cekaNaTebe, 'Potřebuje tě {0} agent', 'Potřebují tě {0} agenti', 'Potřebuje tě {0} agentů') };
     if (z.selhalo) return { ton: 'fail', veta: tvar(z.selhalo, 'Selhal {0} agent', 'Selhali {0} agenti', 'Selhalo {0} agentů') };
     if (z.limit) return { ton: 'limit', veta: tvar(z.limit, 'Na limit narazil {0} agent', 'Na limit narazili {0} agenti', 'Na limit narazilo {0} agentů') };
-    if (z.stav === 'nevim') return { ton: 'nevim', veta: z.cloudNevim && !z.procesyNevim ? tr('Agenty v cloudu teď nevidím') : tr('Nepodařilo se zjistit, co na počítači běží') };
+    if (z.stav === 'nevim') return { ton: 'nevim', veta: z.procesyNevim ? tr('Nepodařilo se zjistit, co na počítači běží') : z.cloudNevim ? tr('Agenty v cloudu teď nevidím') : z.zdrojNevim ? tr('Část konverzací se nepodařilo přečíst') : tr('Nepodařilo se zjistit, co na počítači běží') };
     if (z.pracuje) return { ton: 'work', veta: tvar(z.pracuje, 'Pracuje {0} agent', 'Pracují {0} agenti', 'Pracuje {0} agentů') };
     return { ton: null, veta: tr('V pořádku, nikdo nepracuje') };
   }

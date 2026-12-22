@@ -88,6 +88,7 @@ test('rozšíření: věta o stavu agentů se skládá z počtů v jazyce okna (
   assert.equal(veta(cs, z('problem', { selhalo: 1, limit: 4 })), 'Problém má 5 agentů');
   assert.equal(veta(en, z('nevim')), 'Couldn’t find out what is running on this computer');
   assert.equal(veta(cs, z('nevim', { cloudNevim: true })), 'Agenty v cloudu teď nevidím');
+  assert.equal(veta(cs, z('nevim', { zdrojNevim: true })), 'Část konverzací se nepodařilo přečíst');
   assert.equal(veta(cs, z('nevim', { cloudNevim: true, procesyNevim: true })), 'Nepodařilo se zjistit, co na počítači běží');
   assert.equal(veta(cs, z('ok', { pracuje: 2 })), 'Vše běží v pořádku');
   assert.equal(veta(en, z('ok')), 'All fine, nobody is working');

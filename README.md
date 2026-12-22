@@ -6,6 +6,8 @@
 
 > **0.47.11** — neveřejné vydání v přípravě: plynulejší seznam agentů, lišta a rozšíření přiznají nezjištěný stav, stavy Qwen Code.
 >
+> **0.47.10** — [veřejné Preview z 22. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.10): klik vede do okna, kde agent opravdu běží, druhá licence pokračuje pod svým účtem, pravdivé stavy Codex Cloudu, Copilotu a Gemini CLI.
+>
 > **0.47.9** — [veřejné Preview z 20. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.9): aktualizace přežijí přejmenování projektu (balíček z původní i nové adresy, stejně přísné ověření). Stable Latest zůstává 0.47.8.
 >
 > **0.47.8** — aktuální [Stable (Latest) z 20. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.8), nabízí ji kanál Stable i Preview: pomocní agenti a jejich stav, úlohy Codexu na pozadí, srozumitelná aktivita agentů, spolehlivější aktualizace Preview. Obsahuje i nevydanou 0.47.7 (roboti jako plná plastická tělesa).
