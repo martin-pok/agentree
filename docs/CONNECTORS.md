@@ -488,11 +488,20 @@ totéž pravidlo: co není ověřené na skutečných datech, je **Beta**.
   Codexu z `~/.codex/sessions` (`originator: "Codex Desktop"`); session se jmenuje „Codex · aplikace“,
   protože z přepisu nejde poznat, jestli šlo o Codex.app, nebo ChatGPT.app.
 - **Codex Cloud (`codex-cloud`):** vzdálené běhy z nativní aplikace nemají na Macu místní JSONL.
-  Agenteeq je proto pravidelně načítá oficiálním `codex cloud list --json` přes přihlášení CLI
-  ke stejnému účtu. Zobrazuje název, stav a odkaz; vzdálený přepis ani tokeny z tohoto seznamu
-  nedostává. Pokud příkaz selže nebo přihlášení chybí, zdroj je ve stavu chyba. Běh se neodvozuje
-  z pouhého otevřeného okna aplikace. **Beta:** načtení běhu z účtu nativní aplikace
-  ještě nebylo ověřeno na Macu vlastníka; do té doby nelze zaručit pokrytí všech běhů.
+  Agenteeq je proto načítá oficiálním `codex cloud list --json` přes přihlášení CLI ke stejnému účtu.
+  Zobrazuje název, stav a odkaz; vzdálený přepis ani tokeny z tohoto seznamu nedostává. Čte se každý
+  známý domov Codexu (`CODEX_HOME`) zvlášť, úloha dostane licenci účtu svého domova a výpadek jednoho
+  účtu je chyba zdroje, i když druhý odpovídá. Stavy jsou `pending` / `ready` / `applied` / `error`
+  (zdrojový kód Codexu, `rust-v0.174.0`).
+  **Codex od verze 0.175 příkaz `codex cloud` nemá** (ověřeno 22. 12. 2026 na binárce 0.179.0 pro
+  Linux: `unrecognized subcommand 'cloud'`; ve zdroji je naposledy v 0.174.0). Nahradil ho přepínač
+  `--cloud` pro interaktivní terminál, seznam pro jiné programy zatím nenabízí. Agenteeq to
+  v Nastavení řekne a příkaz zkouší jen jednou za hodinu nebo po změně programu. Cloudovou úlohu
+  otevřenou na chatgpt.com/codex dál vidí rozšíření prohlížeče. **Beta:** načtení běhu z účtu nativní
+  aplikace nebylo ověřeno na Macu vlastníka; pokrytí všech běhů nelze zaručit.
+- **Licence konverzací Codexu:** přepis nese jen domov, ne účet. Konverzace dostane účet přihlášený
+  v témže domově (`account/rateLimits/read`), jen když pokračovala po posledním zápisu `auth.json`.
+  Starší zůstává bez licence, protože mohla patřit dřív přihlášenému účtu.
 
 ### Běžící agenti bez čitelného přepisu (od 0.46.51) 🧪 Beta
 

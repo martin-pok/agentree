@@ -314,13 +314,15 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     },
     extensionRecord: () => datastore.data.extension,
     codexCloudBin: () => dry ? null : launchEnv.bins?.codex || findCodexBinary(config.sourceHome),
-    codexCloudHome: () => launchEnv.env?.CODEX_HOME || config.codexHome || path.join(config.sourceHome, '.codex'),
+    // Všechny známé domovy Codexu: každý CODEX_HOME může být přihlášený k jinému účtu.
+    codexHomes: () => [...new Set([launchEnv.env?.CODEX_HOME || config.codexHome || path.join(config.sourceHome, '.codex'),
+      ...connectors.codex.domovy()].map((d) => path.resolve(d)))].slice(0, 8),
   };
   const list = [
     createClaudeCodeConnector(ctx),
     createCodexConnector(ctx),
     createCodexAppThreadsConnector(ctx),
-    createCodexCloudConnector({ ...ctx, bin: ctx.codexCloudBin, home: ctx.codexCloudHome }),
+    createCodexCloudConnector({ ...ctx, bin: ctx.codexCloudBin, homes: ctx.codexHomes, ucetDomova: (home) => connectors.codex.ucetDomova(home) }),
     createCursorConnector(ctx),
     createCopilotCliConnector(ctx),
     createVsCodeCopilotConnector(ctx),
@@ -541,7 +543,10 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     const roots = [...vlastnik].filter(([, accountId]) => accountId).map(([root, accountId]) => ({ root, accountId, observedAt }));
     connectors['claude-code'].bindProfileAccounts(roots);
     codexAccounts = [...new Map(codexResults.filter((item) => item?.id).map((item) => [item.id, item])).values()];
-    connectors.codex.bindAccounts?.(codexHomes.map((home, i) => ({ home, accountId: codexResults[i]?.id || null })));
+    // Čas posledního zápisu přihlášení: starší konverzace mohla patřit jinému účtu (codex.js#priradUcet).
+    const prihlaseno = await Promise.all(codexHomes.map((home) => fsp.stat(path.join(home, 'auth.json')).then((s) => s.mtimeMs, () => 0)));
+    if (generation !== subscriptionRefreshGeneration) return;
+    connectors.codex.bindAccounts?.(codexHomes.map((home, i) => ({ home, accountId: codexResults[i]?.id || null, od: prihlaseno[i] })));
     let history = datastore.data.providerAccounts;
     for (const claudeAccount of claudeAccounts) if (claudeAccount.id) history = observeAccount(history, claudeAccount);
     for (const codexAccount of codexAccounts) history = observeAccount(history, codexAccount);

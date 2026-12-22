@@ -26,6 +26,8 @@ export default {
   "Sleduji {0} vzdálených relací.": "Tracking {0} remote sessions.",
   "Zatím bez vzdálených agentů.": "No remote agents yet.",
   "Codex Cloud není dostupný nebo není přihlášený.": "Codex Cloud is unavailable or not signed in.",
+  "Stav cloudové úlohy se nepodařilo zjistit": "The cloud task status could not be determined",
+  "Tahle verze Codexu už cloudové úlohy vypsat neumí (od verze 0.175). Úlohu otevřenou na chatgpt.com/codex uvidíš přes rozšíření prohlížeče.": "This version of Codex can no longer list cloud tasks (since 0.175). You will see a task open on chatgpt.com/codex through the browser extension.",
   "Codex Cloud vrátil nečitelný seznam úloh.": "Codex Cloud returned an unreadable task list.",
   "Codex Cloud nevrátil seznam úloh.": "Codex Cloud did not return a task list.",
   "Spustitelný Codex není dostupný.": "The Codex executable is unavailable.",

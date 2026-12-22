@@ -117,7 +117,7 @@ export function normalizeCodexAppThread(thread, now = Date.now()) {
   };
 }
 
-export function createCodexAppThreadsConnector({ store, config, codexCloudBin, codexCloudHome,
+export function createCodexAppThreadsConnector({ store, config, codexCloudBin, codexHomes,
   readThreads = readCodexAppThreads }) {
   let lastEventAt = 0;
   let lastError = '';
@@ -133,10 +133,10 @@ export function createCodexAppThreadsConnector({ store, config, codexCloudBin, c
       if (!nativeBin && !cliBin) { lastError = ui('Spustitelný Codex není dostupný.'); return; }
       const now = Date.now();
       const defaultHome = path.join(config.sourceHome, '.codex');
-      const cliHome = codexCloudHome() || defaultHome;
       const sources = [];
       if (nativeBin) sources.push([nativeBin, defaultHome]);
-      if (cliBin && (!nativeBin || cliHome !== defaultHome)) sources.push([cliBin, cliHome]);
+      // Další domovy mají vlastní index i přihlášení; výchozí čte přednostně aplikace.
+      for (const home of new Set(codexHomes())) if (!nativeBin || home !== defaultHome) sources.push([cliBin || nativeBin, home]);
       const pages = await Promise.all(sources.map(([bin, home]) => readThreads(bin, home)));
       if (pages.every((page) => !page)) { lastError = ui('Seznam vláken aplikace Codex není dostupný.'); return; }
       const threads = [...new Map(pages.flatMap((page) => page || []).map((thread) => [thread.id, thread])).values()];

@@ -275,6 +275,19 @@ export function createCodexConnector(ctx) {
     return { accountId, nejasne: !accountId, viceUctu: true };
   };
 
+  // Licence konverzace: účet přihlášený v témže domově, ale jen když konverzace pokračovala po
+  // posledním zápisu přihlášení (`od` = čas auth.json). Starší mohla patřit dřív přihlášenému účtu,
+  // zůstane proto bez licence. Konverzace, která pokračuje pod jiným účtem, o starou licenci přijde
+  // a novou dostane až s dalším zápisem.
+  let prihlaseniDomovu = new Map(); // domov → { accountId, od, observedAt }
+  function priradUcet(st) {
+    const p = prihlaseniDomovu.get(st.domov);
+    const s = store.get(`codex:${st.localId}`);
+    if (!p || !s || !(s.lastAt >= p.od) || s.accountBinding?.accountId === p.accountId) return;
+    const r = store.bindAccount(s.id, { accountId: p.accountId, source: 'codex-home-login', observedAt: p.observedAt, verified: true });
+    if (r.reason === 'identity_conflict') store.unbindAccount(s.id);
+  }
+
   function rateLimits(s, rl, ts, st) {
     const { accountId, nejasne, viceUctu } = ucetSnimku(st);
     for (const slot of nejasne ? [] : ['primary', 'secondary']) {
@@ -501,6 +514,7 @@ export function createCodexConnector(ctx) {
     st.size = stat.size;
     st.mtimeMs = stat.mtimeMs;
     store.commit(s);
+    priradUcet(st);
   }
 
   // Zůstatek kreditů Codex zapisuje do každé session. Sledované okno je 30 dní, ale historie nákupů
@@ -619,9 +633,12 @@ export function createCodexConnector(ctx) {
     verified: true,
     source: '~/.codex/sessions (a CODEX_HOME)',
     description: ui('Přepis v reálném čase, stav úlohy, tokeny, limity plánu a zůstatek kreditů.'),
-    /** [{ home, accountId }] – ověřené účty jednotlivých domovů (viz ucetSnimku). */
+    /** [{ home, accountId, od }] – ověřené účty jednotlivých domovů (viz ucetSnimku a priradUcet). */
     bindAccounts(ucty = []) {
       uctyDomovu = new Map(ucty.filter((u) => u?.home && u.accountId).map((u) => [path.resolve(u.home), u.accountId]));
+      prihlaseniDomovu = new Map(ucty.filter((u) => u?.home && u.accountId && u.od > 0)
+        .map((u) => [path.resolve(u.home), { accountId: u.accountId, od: u.od, observedAt: Date.now() }]));
+      for (const st of files.values()) priradUcet(st);
       // Sdílená okna z doby jednoho účtu by po přidání druhého ukazovala čísla neznámo čí.
       if (new Set(uctyDomovu.values()).size > 1) {
         for (const l of store.limitList()) if (l.provider === 'openai' && l.id.startsWith('codex:') && !l.accountId) store.removeLimit(l.id);
@@ -642,6 +659,7 @@ export function createCodexConnector(ctx) {
     pridejDomov,
     zkusKoreny: () => koreny.zkusChybejici(),
     domovy: () => [...domovy],
+    ucetDomova: (home) => uctyDomovu.get(path.resolve(home)) || null,
     stop() {
       koreny.stop();
       queue.clear();
