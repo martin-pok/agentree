@@ -71,14 +71,14 @@ test('shared Playwright installer times out and retries dependency setup and bro
   assert.equal(retryLoops.length, 2);
   const [, dependencies] = retryLoops[0];
   const [, download] = retryLoops[1];
-  assert.match(dependencies, /timeout -k 10s 5m "\$playwright" install-deps "\$@"; then\n +break/);
+  assert.match(dependencies, /if sudo -n timeout -k 10s 5m env "PATH=\$PATH" "\$playwright" install-deps "\$@"; then\n +break/);
   assert.match(download, /timeout -k 10s 5m "\$playwright" install "\$@"; then\n +exit 0/);
   for (const phase of [dependencies, download]) {
     assert.match(phase, /else\n +status=\$\?\n +fi\n +if \(\( attempt == 3 \)\); then\n +exit "\$status"/);
   }
   assert.match(dependencies, /^  repair_dpkg$/m);
   assert.match(installer, /sudo -n timeout -k 10s "\$remaining" env LC_ALL=C DEBIAN_FRONTEND=noninteractive dpkg --configure -a/);
-  assert.match(installer, /deadline=\$\(\(SECONDS \+ 360\)\)/);
+  assert.match(installer, /deadline=\$\(\(SECONDS \+ 120\)\)/);
   assert.match(dependencies, /http:\/\/archive\.ubuntu\.com\/ubuntu\//);
   assert.doesNotMatch(download, /install-deps|dpkg|sudo/);
 });
@@ -91,7 +91,6 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
     'sleep() { SECONDS=$((SECONDS + $1)); printf "sleep:%s\\n" "$1"; }',
     'timeout() {',
     '  case "$5" in',
-    '    install-deps) deps=$((deps + 1)); echo deps; if (( deps == 1 )); then return 124; fi ;;',
     '    install) echo download ;;',
     '    *) return 99 ;;',
     '  esac',
@@ -99,6 +98,9 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
     'sudo() {',
     '  case "$2" in',
     '    timeout)',
+    '      if [[ "$*" == *" install-deps chromium webkit" ]]; then',
+    '        deps=$((deps + 1)); echo deps; if (( deps == 1 )); then return 124; fi; return 0',
+    '      fi',
     '      printf "repair-budget:%s\\n" "$5"',
     '      if [[ "$scenario" == broken ]]; then echo "dpkg: error: package configuration failed" >&2; return 2; fi',
     '      if [[ "$scenario" == timeout ]]; then return 124; fi',
@@ -121,13 +123,13 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
   const actions = (run) => run.stdout.split('\n').filter((line) => !line.startsWith('::warning::')).join('\n');
   const released = simulate('released');
   assert.equal(released.status, 0, released.stderr);
-  assert.match(actions(released), /^deps\nsleep:5\nrepair-budget:355\ndeps\ndownload\n$/);
-  assert.match(released.stderr, /repair-budget:360/);
+  assert.match(actions(released), /^deps\nsleep:5\nrepair-budget:115\ndeps\ndownload\n$/);
+  assert.match(released.stderr, /repair-budget:120/);
 
   const held = simulate('held');
   assert.equal(held.status, 124);
-  assert.deepEqual(actions(held).trim().split('\n'), ['deps', ...Array(72).fill('sleep:5')]);
-  assert.match(held.stderr, /repair-budget:5[\s\S]*still locked after 360 seconds/);
+  assert.deepEqual(actions(held).trim().split('\n'), ['deps', ...Array(24).fill('sleep:5')]);
+  assert.match(held.stderr, /repair-budget:5[\s\S]*still locked after 120 seconds/);
 
   for (const [scenario, code] of [['broken', 2], ['timeout', 124]]) {
     const failed = simulate(scenario);
