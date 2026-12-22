@@ -239,6 +239,7 @@ export default {
   "Neplatné session_id.": "Invalid session_id.",
   "Neznámá událost.": "Unknown event.",
   "Potřebuje povolení k akci": "Needs permission for an action",
+  "Copilot skončil chybou": "Copilot ended with an error",
   "Potřebuje doplnit údaje": "Needs more details",
   "Claude Code · CLI a Claude Desktop": "Claude Code · CLI and Claude Desktop",
   "Přepis v reálném čase, nástroje, plán úkolů, dotazy na tebe, limity a tokeny.": "Real-time transcript, tools, task plan, questions for you, limits and tokens.",

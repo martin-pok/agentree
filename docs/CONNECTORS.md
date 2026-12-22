@@ -384,7 +384,9 @@ ve složce, o které Agenteeq neví. Proto:
 
 ### GitHub Copilot CLI – `src/connectors/copilot.js` 🧪
 
-- **Zdroj:** `~/.copilot/session-state/**/*.jsonl`. Události `session.start`, `user.message`, `assistant.message`, `tool.execution_start`, `assistant.turn_end`, `session.idle`, usage. Tolerantní parser; na vývojovém Macu bez uložených sessions.
+- **Zdroj:** `~/.copilot/session-state/**/*.jsonl`. Tvar událostí je převzatý z typů oficiálního balíčku `@github/copilot-sdk` 1.0.34 (22. 12. 2026); na skutečné konverzaci zatím neověřeno.
+- **Stavy:** `assistant.turn_end` uzavírá jedno volání modelu, ne zadání – hotovo je až po odpovědi bez `toolRequests`. `permission.requested` / `permission.completed` a nástroj `ask_user` = čeká na tebe, `session.error` = selhalo (`quota` a `rate_limit` = limit), `abort` = přerušeno, `session.shutdown` = ukončeno. Události pomocných agentů (`agentId`) stav hlavního agenta nemění. Hlídá `test/copilot-cli-stavy.test.mjs`.
+- **Co na disku není:** `session.idle`, `assistant.usage` a `user_input.requested` jsou dočasné a neukládají se; tokeny proto u novějších verzí mohou chybět.
 
 ### Gemini CLI a Qwen Code – `src/connectors/gemini-family.js` 🧪
 

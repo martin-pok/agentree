@@ -147,37 +147,70 @@ export function createVsCodeCopilotConnector(ctx) {
 
 /* ---------- GitHub Copilot CLI (~/.copilot/session-state) ---------- */
 
+// Názvy a pole událostí odpovídají typům z oficiálního balíčku @github/copilot-sdk 1.0.34
+// (dist/generated/session-events.d.ts). Události označené tam jako `ephemeral: true` (session.idle,
+// assistant.usage, user_input.requested…) se na disk neukládají, takže se na ně nedá čekat.
 export function applyCopilotEvent(s, o) {
+  // Přehraný záznam z kontrolního bodu není nová událost, jen kopie starší historie.
+  if (o.checkpoint === true) return;
   const ts = toTs(o.timestamp || o.time || o.createdAt) || Date.now();
   const type = String(o.type || o.kind || '');
   const d = o.data && typeof o.data === 'object' ? o.data : o;
+  // Pomocný agent píše do téhož souboru. Jeho práce drží konverzaci v běhu, ale jeho zadání,
+  // odpověď ani konec tahu nejsou zadáním, odpovědí a koncem hlavního agenta.
+  const pomocny = typeof o.agentId === 'string' && o.agentId !== '';
+  const pracuje = () => {
+    s.running = true;
+    s.runningAt = ts;
+    s.ended = false;
+    if (s.limit && ts > s.limit.at) s.limit = null;
+    if (s.failure && ts > s.failure.at) s.failure = null;
+  };
+  const skoncil = () => {
+    s.running = false;
+    s.activity = '';
+    s.pending = null;
+    s.copilotNastroje = false;
+  };
   touch(s, ts);
-  if (/session\.start/.test(type)) {
+  if (/^session\.(start|resume)$/.test(type)) {
     const cwd = d.context?.cwd || d.cwd;
     if (typeof cwd === 'string') s.cwd = cwd;
+    if (typeof d.context?.branch === 'string') s.branch = d.context.branch;
     if (typeof d.selectedModel === 'string') s.model = d.selectedModel;
+    s.ended = false;
     return;
   }
   if (/model_change|model\.change/.test(type) && typeof d.newModel === 'string') { s.model = d.newModel; return; }
   if (/user\.message/.test(type)) {
+    if (pomocny) return;
     const text = clipBlock(textOf(d.content) || d.content || d.message || '', 4000);
     if (typeof text === 'string' && text && !isInjectedPrompt(text)) {
       s.turns++;
       s.lastPrompt = text;
       if (!s.firstPrompt) s.firstPrompt = text;
       pushEntry(s, { at: ts, role: 'user', text });
-      s.running = true;
-      s.runningAt = ts;
+      pracuje();
+      s.pending = null;
+      s.copilotNastroje = false;
       s.turnStartedAt = ts;
       s.turnSteps = 0;
       s.activity = ui('Přemýšlí…');
     }
     return;
   }
-  if (/assistant\.message/.test(type)) {
+  if (/assistant\.turn_start/.test(type)) {
+    pracuje();
+    if (!s.activity) s.activity = ui('Přemýšlí…');
+    return;
+  }
+  if (/assistant\.message$/.test(type)) {
+    if (pomocny) { if (s.running) s.runningAt = ts; return; }
     const text = clipBlock(textOf(d.content) || d.content || '', 4000);
     if (typeof text === 'string' && text) pushEntry(s, { at: ts, role: 'assistant', text });
     s.runningAt = ts;
+    // Tah, který si vyžádal nástroje, neskončí prací: po jejich výsledku přijde další (viz turn_end).
+    s.copilotNastroje = Array.isArray(d.toolRequests) && d.toolRequests.length > 0;
     return;
   }
   if (/tool\.execution_start|tool\.start/.test(type)) {
@@ -186,13 +219,60 @@ export function applyCopilotEvent(s, o) {
     pushEntry(s, { at: ts, role: 'tool', tool, text: detail });
     s.turnSteps++;
     s.activity = clip(`${tool}${detail ? `: ${detail}` : ''}`, 160);
-    s.running = true;
-    s.runningAt = ts;
+    pracuje();
+    // Otázka na uživatele se na disk zapíše jen jako nástroj ask_user (user_input.requested je dočasná).
+    if (tool === 'ask_user') {
+      const otazka = typeof d.arguments?.question === 'string' ? clip(d.arguments.question, 200) : '';
+      s.pending = { kind: 'question', text: otazka || ui('Potřebuje tvé rozhodnutí'), at: ts, toolUseId: d.toolCallId || undefined };
+    }
     return;
   }
-  if (/assistant\.turn_end|session\.idle|turn\.end/.test(type)) {
-    s.running = false;
-    s.activity = '';
+  if (/tool\.execution_complete/.test(type)) {
+    if (s.pending?.toolUseId && s.pending.toolUseId === d.toolCallId) s.pending = null;
+    if (s.running) { s.runningAt = ts; s.activity = ui('Přemýšlí…'); }
+    return;
+  }
+  // Žádost o povolení. Schválenou předem (hookem) ani automaticky vyřízenou člověk neřeší:
+  // k té hned následuje permission.completed se stejným requestId.
+  if (type === 'permission.requested') {
+    if (d.resolvedByHook) return;
+    const z = d.permissionRequest || {};
+    const co = [z.fullCommandText, z.fileName, z.path, z.url, z.toolName, z.intention].find((x) => typeof x === 'string' && x.trim());
+    s.pending = { kind: 'permission', text: co ? clip(co, 200) : ui('Potřebuje povolení k akci'), at: ts, requestId: d.requestId, toolUseId: z.toolCallId || undefined };
+    return;
+  }
+  if (type === 'permission.completed') {
+    if (s.pending?.kind === 'permission' && s.pending.requestId === d.requestId) s.pending = null;
+    if (s.running) s.runningAt = ts;
+    return;
+  }
+  if (/assistant\.turn_end|turn\.end/.test(type)) {
+    // `turn_end` uzavírá jedno volání modelu, ne celé zadání. Po nástrojích následuje další tah;
+    // dřív konverzace mezi nimi problikla jako „Hotovo“.
+    if (pomocny || s.copilotNastroje) { if (s.running) s.runningAt = ts; return; }
+    skoncil();
+    return;
+  }
+  if (/session\.idle/.test(type)) { skoncil(); return; }
+  if (type === 'abort') {
+    if (pomocny) return;
+    skoncil();
+    s.prerusenoAt = Math.min(ts, Date.now());
+    return;
+  }
+  if (type === 'session.shutdown') {
+    skoncil();
+    if (d.shutdownType === 'error') s.failure = { kind: 'chyba', at: ts, source: 'transcript', text: clip(d.errorReason || '', 300) || ui('Copilot skončil chybou') };
+    else s.ended = true;
+    return;
+  }
+  if (type === 'session.error') {
+    const text = clip(d.message || '', 300) || ui('Copilot skončil chybou');
+    pushEntry(s, { at: ts, role: 'error', text });
+    if (pomocny) return;
+    skoncil();
+    if (d.errorType === 'quota' || d.errorType === 'rate_limit') s.limit = { reached: true, text, at: ts, source: 'transcript' };
+    else s.failure = { kind: 'chyba', text, at: ts, source: 'transcript' };
     return;
   }
   if (/usage/.test(type)) {
