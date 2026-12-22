@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { displayStatus, esc, fmtTok, rel, norm, shortPath, plural, timeHM, STATUS, modelPopis } from '../format.js';
 import { glyph, PROVIDERS, pkey, ICON, ENV, envOf, jeCloud } from '../icons.js';
 import { sessionTotal, needsYou, agentListRank, compareAgentsForList } from '../data.js';
-import { fill, statusPill, emptyState, agentHref, toast, vetaStavu, infoTip } from '../ui.js';
+import { fill, statusPill, emptyState, agentHref, toast, vetaStavu, infoTip, uctyAgentu, klicUctu, UCET_NEZJISTEN } from '../ui.js';
 import { skladejCipy, zastavSkladani } from '../chips-skladani.js';
 
 // Čip „+N“ na konci řady, do které se přebytek skládá (chips-skladani.js).
@@ -26,7 +26,7 @@ const RAZENI = {
   nazev: [() => tr('Název A–Z'), (a, b) => String(a.title || '').localeCompare(String(b.title || ''), LOCALE, { sensitivity: 'base', numeric: true }) || (b.lastAt || 0) - (a.lastAt || 0)],
 };
 const ulozeneRazeni = () => { try { const r = localStorage.getItem(RAZENI_KLIC); return RAZENI[r] ? r : 'stav'; } catch { return 'stav'; } };
-const f = { status: 'all', source: 'all', providers: new Set(), q: '', project: 'all', selecting: false, selected: new Set(), razeni: ulozeneRazeni() };
+const f = { status: 'all', source: 'all', providers: new Set(), q: '', project: 'all', ucet: 'all', selecting: false, selected: new Set(), razeni: ulozeneRazeni() };
 const v = { el: null, visible: [], limit: Infinity, ceka: false, doplnuje: false };
 // Po otevření obrazovky se vykreslí jen tolik řádků, kolik zaplní i vysoké okno (32 řádků je přes
 // dvě okna); zbytek se doplní sloučením po dávkách, jedna dávka na snímek. Celý seznam naráz
@@ -163,6 +163,8 @@ function applyQuery(q) {
   if (p && PROVIDERS[p]) f.providers = new Set([p]);
   const src = q.get('zdroj');
   if (src === 'web' || src === 'local') f.source = src;
+  const ucet = q.get('ucet');
+  if (ucet) f.ucet = ucet;
   const proj = q.get('projekt');
   if (proj === 'bez') f.project = 'none';
   else if (proj) f.project = proj;
@@ -238,6 +240,10 @@ function mount(el, _params, query) {
         <div class="chips chips--rada chips--sklada" role="group" aria-labelledby="ag-f-sluzba" data-region="chips"></div>
       </div>
       <div class="filtry-rada">
+        <span class="filtry-popis" id="ag-f-ucet">${tr('Účet')}</span>
+        <div class="chips chips--rada chips--sklada" role="group" aria-labelledby="ag-f-ucet" data-region="ucty"></div>
+      </div>
+      <div class="filtry-rada">
         <span class="filtry-popis" id="ag-f-projekt">${tr('Projekt')}</span>
         <div class="chips chips--rada chips--sklada" role="group" aria-labelledby="ag-f-projekt" data-region="projects"></div>
     <button class="btn btn--primary agent-select-toggle" type="button" data-select-toggle aria-pressed="false"><span data-region="select-icon">${ICON.check}</span><span data-region="select-label">${tr('Vybrat konverzace')}</span></button>
@@ -287,6 +293,8 @@ function mount(el, _params, query) {
     if (src) { f.source = src.dataset.sourceFilter; update(); return; }
     const pf = e.target.closest('[data-project-filter]');
     if (pf) { f.project = pf.dataset.projectFilter; update(); return; }
+    const uc = e.target.closest('[data-ucet-filter]');
+    if (uc) { f.ucet = uc.dataset.ucetFilter; update(); return; }
     const p = e.target.closest('[data-provider-filter]');
     if (p) {
       const k = p.dataset.providerFilter;
@@ -315,7 +323,7 @@ function mount(el, _params, query) {
       return;
     }
     if (e.target.closest('[data-clear]')) {
-      Object.assign(f, { status: 'all', source: 'all', providers: new Set(), q: '', project: 'all' });
+      Object.assign(f, { status: 'all', source: 'all', providers: new Set(), q: '', project: 'all', ucet: 'all' });
       input.value = '';
       update();
     }
@@ -345,6 +353,10 @@ function update() {
   // Filtry nad prázdným seznamem nemají co filtrovat – devět nul ve stavech by vypadalo jako data.
   for (const n of el.querySelectorAll('[data-jen-s-agenty]')) n.hidden = !all.length;
   if (f.project !== 'all' && f.project !== 'none' && !projectById(f.project)) f.project = 'all';
+  // Účet, který mezitím zmizel (odhlášení), nesmí nechat seznam prázdný bez viditelného filtru.
+  const ucty = uctyAgentu(state.spend);
+  if (f.ucet !== 'all' && f.ucet !== UCET_NEZJISTEN && !ucty.some((u) => u.id === f.ucet)) f.ucet = 'all';
+  if (!ucty.length) f.ucet = 'all';
   // Každé slovo dotazu musí sedět někde v agentovi (pořadí nehraje roli): „atlas portál“ najde
   // „navigace klientského portálu“ v projektu Studio Atlas. Prohledává i plný název a poslední zadání.
   const q = norm(f.q.trim()).split(/\s+/).filter(Boolean);
@@ -353,7 +365,8 @@ function update() {
     (f.source === 'all' || (f.source === 'web' ? jeCloud(s) : !jeCloud(s)))
     && (!f.providers.size || f.providers.has(pkey(s.provider)))
     && (!q.length || ((text) => q.every((w) => text.includes(w)))(norm([s.title, s.fullTitle, s.lastPrompt, s.project, s.cwd, s.app, s.model, s.branch, s.repo, s.url, STATUS[displayStatus(s)]?.label, projectById(s.projectId)?.name].join(' '))));
-  const scoped = all.filter(matchFacets);
+  const bezUctu = all.filter(matchFacets);
+  const scoped = f.ucet === 'all' ? bezUctu : bezUctu.filter((s) => klicUctu(s, ucty) === f.ucet);
   const base = scoped.filter(matchProject);
 
   // Detekované procesy: „0“ smí stát jen tam, kde výpis procesů opravdu proběhl. Vypnuté sledování
@@ -377,6 +390,18 @@ function update() {
     .map((p) => `<button class="chip" type="button" data-provider-filter="${p}" aria-pressed="${f.providers.has(p)}">${glyph(p)}${esc(PROVIDERS[p].label)}</button>`).join('') + (present.length ? DALSI : ''));
   skladejCipy(el.querySelector('[data-region="chips"]'));
 
+  // Řada s účty je vidět, jen když je v některé službě přihlášený víc než jeden (jinak nic nerozlišuje).
+  const naUctu = (k) => bezUctu.filter((s) => klicUctu(s, ucty) === k).length;
+  const nezjisteno = naUctu(UCET_NEZJISTEN);
+  const cipUctu = (k, obsah, count, title) => `<button class="chip" type="button" data-ucet-filter="${esc(k)}" title="${esc(title)}" aria-pressed="${f.ucet === k}">${obsah}<span class="count">${count}</span></button>`;
+  zivy(el, 'ucty', ucty.length
+    ? `<button class="chip" type="button" data-ucet-filter="all" aria-pressed="${f.ucet === 'all'}">${tr('Všechny')}</button>`
+      + ucty.map((u) => cipUctu(u.id, `${glyph(u.provider)}<span class="chip-text">${esc([u.plan.replace(/^(Claude|ChatGPT) /, ''), u.tag].filter(Boolean).join(' · '))}</span>`, naUctu(u.id), `${PROVIDERS[pkey(u.provider)]?.label || ''} · ${u.tag}`)).join('')
+      + (nezjisteno || f.ucet === UCET_NEZJISTEN ? cipUctu(UCET_NEZJISTEN, tr('Účet nezjištěn'), nezjisteno, tr('Konverzace služeb s více účty, u kterých se účet nepodařilo ověřit.')) : '')
+      + DALSI
+    : '');
+  skladejCipy(el.querySelector('[data-region="ucty"]'));
+
   const projects = state.projects.items.filter((p) => !p.archived || p.id === f.project);
   const countIn = (pid) => scoped.filter((s) => s.projectId === pid).length;
   const noneCount = scoped.filter((s) => !s.projectId).length;
@@ -385,7 +410,7 @@ function update() {
   const tahni = esc(tr('Konverzaci přetáhni na projekt'));
   zivy(el, 'projects', projects.length
     ? `<button class="chip" type="button" data-project-filter="all" aria-pressed="${f.project === 'all'}">${tr('Všechny')}</button>
-      ${projects.map((p) => `<button class="chip" type="button" data-project-filter="${esc(p.id)}" data-project-drop="${esc(p.id)}" title="${tahni}" aria-pressed="${f.project === p.id}">${pdot(p)}${esc(p.name)}<span class="count">${countIn(p.id)}</span></button>`).join('')}
+      ${projects.map((p) => `<button class="chip" type="button" data-project-filter="${esc(p.id)}" data-project-drop="${esc(p.id)}" title="${tahni}" aria-pressed="${f.project === p.id}">${pdot(p)}<span class="chip-text">${esc(p.name)}</span><span class="count">${countIn(p.id)}</span></button>`).join('')}
       <button class="chip" type="button" data-project-filter="none" data-project-drop="__none" title="${tahni}" aria-pressed="${f.project === 'none'}">${tr('Bez projektu')}<span class="count">${noneCount}</span></button>
       ${DALSI}`
     : `<a class="chip" href="#/projekty">${ICON.plus}${tr('Založit projekt')}</a>`);
@@ -400,7 +425,7 @@ function update() {
   const list = base.filter((s) => matchStatus(s, f.status)).sort(RAZENI[f.razeni]?.[1] || compareAgentsForList);
   // A grid cannot preserve the card under the pointer by vertical scrolling alone.
   // Keep existing slots during live updates below the filters; explicit filter changes re-sort.
-  const filterKey = JSON.stringify([f.status, f.source, [...f.providers], f.q, f.project, f.razeni]);
+  const filterKey = JSON.stringify([f.status, f.source, [...f.providers], f.q, f.project, f.ucet, f.razeni]);
   const table = el.querySelector('[data-region="table"]');
   if (v.filterKey === filterKey && table?.getBoundingClientRect().top < 0) {
     const positions = new Map([...table.querySelectorAll('[data-key]')].map((node, i) => [node.dataset.key, i]));
@@ -427,7 +452,7 @@ function update() {
   } else if (!list.length) {
     zivy(el, 'table', emptyState({
       title: tr('Tomuto filtru neodpovídá žádný agent'),
-      text: tr('Zkus jiný stav, zdroj, poskytovatele nebo projekt.'),
+      text: tr('Zkus jiný stav, zdroj, poskytovatele, účet nebo projekt.'),
       action: `<button class="btn" type="button" data-clear>${tr('Zrušit filtry')}</button>`,
     }));
   } else {

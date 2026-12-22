@@ -2,7 +2,7 @@
 // aktivní aspoň dva účty téhož nástroje. Nic se neodhaduje.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ucetAgenta } from '../public/js/ui.js';
+import { ucetAgenta, uctyAgentu, klicUctu, UCET_NEZJISTEN } from '../public/js/ui.js';
 
 const A = 'claude:11111111-aaaa-4aaa-8aaa-111111111111';
 const B = 'claude:22222222-bbbb-4bbb-8bbb-22222222abcd';
@@ -33,4 +33,17 @@ test('účet agenta, který teď není mezi aktivními, se ukáže bez vymyšlen
 test('účet Codexu se nemíchá s účty Claude', () => {
   const sp = { providerAccounts: [ucet(A, 'Max 5×'), ucet(B, 'Pro')] };
   assert.equal(ucetAgenta(agent('codex:acct-1'), sp), null);
+});
+
+test('filtr agentů podle účtu: nabídne jen služby s více účty a nikoho nepřipíše cizí licenci', () => {
+  const codex = { id: 'codex:acct-1', provider: 'openai', service: 'chatgpt', active: true, planLabel: 'Plus' };
+  assert.deepEqual(uctyAgentu({ providerAccounts: [ucet(A, 'Pro'), codex] }), [], 'jeden účet na službu nic nerozlišuje');
+  assert.deepEqual(uctyAgentu(null), []);
+  const ucty = uctyAgentu({ providerAccounts: [ucet(A, 'Max 5×'), ucet(B, 'Pro'), codex] });
+  assert.deepEqual(ucty.map((u) => [u.id, u.tag, u.plan]), [[A, 'účet 1111', 'Max 5×'], [B, 'účet abcd', 'Pro']]);
+  const s = (o) => ({ provider: 'anthropic', ...o });
+  assert.equal(klicUctu(s(agent(B)), ucty), B);
+  assert.equal(klicUctu(s(agent(null)), ucty), UCET_NEZJISTEN, 'bez vazby se účet neodhaduje');
+  assert.equal(klicUctu(s(agent(A, 'unresolved')), ucty), UCET_NEZJISTEN);
+  assert.equal(klicUctu({ ...agent('codex:acct-1'), provider: 'openai' }, ucty), null, 'služba s jedním účtem se nedělí');
 });

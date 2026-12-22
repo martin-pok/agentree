@@ -1287,3 +1287,19 @@ export function ucetAgenta(s, sp) {
   const ucet = aktivni.find((a) => a.id === id);
   return { id, tag: `${tr('účet')} ${id.slice(-4)}`, plan: ucet?.planLabel || '', aktivni: Boolean(ucet) };
 }
+
+// Účty, podle kterých má smysl agenty dělit: aktivní účty služeb, které jsou na tomto počítači
+// přihlášené aspoň dvakrát. Agent bez ověřené vazby se žádnému účtu nepřipíše – spadne do
+// „Účet nezjištěn“ (`null`), aby jeho práce ve filtru tiše nezmizela ani neskončila u cizí licence.
+export const UCET_NEZJISTEN = 'nezjisten';
+export function uctyAgentu(sp) {
+  const aktivni = (sp?.providerAccounts || []).filter((a) => a.active && a.id);
+  const vic = (provider) => new Set(aktivni.filter((a) => a.provider === provider).map((a) => a.id)).size > 1;
+  return [...new Map(aktivni.filter((a) => vic(a.provider))
+    .map((a) => [a.id, { id: a.id, provider: a.provider, tag: `${tr('účet')} ${a.id.slice(-4)}`, plan: a.planLabel || '' }])).values()];
+}
+export function klicUctu(s, ucty) {
+  if (!ucty.some((u) => u.provider === s?.provider)) return null;
+  const id = s.accountBinding?.confidence === 'verified' ? s.accountBinding.accountId : null;
+  return ucty.some((u) => u.id === id) ? id : UCET_NEZJISTEN;
+}

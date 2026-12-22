@@ -18,8 +18,8 @@
 
 ### 3. Víc účtů bez míchání
 - [x] Konverzace pokračuje pod svou licencí; přepnutí účtu nepřepíše historii (0.47.10).
-- [ ] Filtr agentů podle účtu a přehled limitů každého účtu zvlášť.
-- [ ] Zátěžový test: 20 běhů, 3 účty, změna přihlášení a výpadek spojení uprostřed.
+- [x] Filtr agentů podle účtu; limity každého účtu zvlášť jsou v Útratě.
+- [x] Zátěžový test: 20 běhů, 3 účty, změna přihlášení a výpadek ověření uprostřed (`test/claude-profil.test.mjs`).
 
 ### 4. Plynulost
 - [x] Živá událost rozebírá jen změněné řádky (0.47.10, #401).

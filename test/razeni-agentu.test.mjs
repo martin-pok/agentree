@@ -11,7 +11,7 @@ test('agenti: výběr řazení vedle stavů, šest voleb, volba se pamatuje a m�
   assert.match(js, /<label class="select razeni"><span class="sr-only">\$\{tr\('Seřadit agenty'\)\}<\/span><select data-razeni>/, 'nativní select s popiskem (vlastní vzhled dodá selects.js)');
   assert.match(js, /localStorage\.setItem\(RAZENI_KLIC, f\.razeni\)/, 'volba se pamatuje');
   assert.match(js, /\.sort\(RAZENI\[f\.razeni\]\?\.\[1\] \|\| compareAgentsForList\)/);
-  assert.match(js, /JSON\.stringify\(\[f\.status, f\.source, \[\.\.\.f\.providers\], f\.q, f\.project, f\.razeni\]\)/, 'změna řazení seznam přeřadí hned');
+  assert.match(js, /JSON\.stringify\(\[f\.status, f\.source, \[\.\.\.f\.providers\], f\.q, f\.project, f\.ucet, f\.razeni\]\)/, 'změna řazení seznam přeřadí hned');
   const css = await zdroj('public/styles.css');
   assert.match(css, /\.toolbar--filtry:has\(\.razeni\) \{ flex-wrap: nowrap; \}/, 'na desktopu ve stejné řadě jako stavy');
   assert.match(css, /\.toolbar--filtry \.razeni \.picker-trigger \{ min-height: 44px;/, 'stejná výška jako řada stavů');
