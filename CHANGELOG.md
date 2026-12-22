@@ -3,6 +3,7 @@
 ## 0.47.10 – 2026-12-22 · Správné okno, správný účet
 
 - **Klik u běžícího agenta vede tam, kde opravdu běží:** Agenteeq pozná Terminal, iTerm, Warp, Ghostty, VS Code, Cursor a další. V Terminálu a iTermu najde přesný panel (Beta). Dřív se vždy přepnul Terminal. Přepnout se dá i k agentovi, který ještě nemá přepis.
+- **Rozšíření otevře i agenta bez přepisu:** klik na něj končil chybou. Teď přepne do jeho okna, a když ho nezná, ukáže detail v Agenteeq.
 - **Druhá licence pokračuje pod svým účtem:** Terminál, zkopírovaný příkaz i odpověď z aplikace otevřou konverzaci v profilu, ze kterého je (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
 - **Přepnutí účtu nemíchá historii:** když se v profilu přihlásí jiný účet Claude nebo Codexu, dřívější konverzace mu nepřipadnou. Když se neví, čí konverzace byla, zůstane bez účtu.
 - **Codex Cloud říká pravdu:** Codex od verze 0.175 nemá příkaz pro seznam cloudových úloh. Agenteeq to napíše, místo aby hlásil nepřihlášený účet. Se starší verzí čte úlohy všech účtů a dokončenou úlohu ukáže jako hotovou.

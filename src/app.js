@@ -284,8 +284,8 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   async function openSession(id, target) {
     const s = store.summary(id);
     if (!s) return { status: jeProcesovyId(id) ? 410 : 404, error: jeProcesovyId(id) ? ui('Detekovaný proces už v přehledu není. Pokud vytvořil přepis, najdeš ho mezi agenty.') : ui('Konverzace nenalezena.') };
-    // Bez přepisu jde jen přepnout do okna, ve kterém proces běží.
-    if (s.proces && !(target === 'terminal' && planOpen(s, target, apps, moznostiOtevreni(s)))) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
+    // Bez přepisu jde jen přepnout do okna nebo aplikace, ve které proces běží.
+    if (s.proces && !(target !== 'folder' && planOpen(s, target, apps, moznostiOtevreni(s)))) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
     if (config.openMode === 'off') return { status: 422, error: ui('Otevírání odsud tenhle systém neumí.') };
     // Otevřít aplikaci nebo Terminál umí jen macOS; složku a odkaz i Windows.
     if (!config.openApps && (target === 'terminal' || (target === 'app' && !['web', 'codex-cloud'].includes(s.connector)))) {

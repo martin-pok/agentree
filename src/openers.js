@@ -88,10 +88,11 @@ function terminalCommand(s, apps, { profil, shellEnv }) {
 }
 
 function appPlan(s, apps, profil) {
+  // Proces bez přepisu nemá konverzaci: jen u aplikace Codex je jasné, kam se přepnout.
+  if (s.proces) return s.connector === 'codex' && s.app === 'Codex · aplikace' ? planRuntimeFocus('codex-app') : null;
   const id = localIdOf(s);
   switch (s.connector) {
     case 'codex':
-      if (s.proces && s.app === 'Codex · aplikace') return planRuntimeFocus('codex-app');
       // Aplikace zná jen výchozí ~/.codex: konverzaci z jiného profilu by nenašla.
       if (profil?.domov && !profil.vychozi) return null;
       return apps.codex && UUID.test(id) ? { kind: 'open', args: [`codex://threads/${id}`], label: 'Codex', title: ui('Otevřít v Codexu') } : null;
