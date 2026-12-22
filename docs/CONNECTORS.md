@@ -378,9 +378,10 @@ ve složce, o které Agenteeq neví. Proto:
 
 ### GitHub Copilot ve VS Code – `src/connectors/copilot.js` 🧪
 
-- **Zdroj:** `~/Library/Application Support/Code/User/workspaceStorage/*/chatSessions/*.json` a `globalStorage/emptyWindowChatSessions/*.json` (i `Code - Insiders`).
+- **Zdroj:** `~/Library/Application Support/Code/User/workspaceStorage/*/chatSessions/*.{json,jsonl}` a `globalStorage/emptyWindowChatSessions/*.{json,jsonl}` (i `Code - Insiders`).
 - **Použitá pole:** `sessionId`, `creationDate`, `lastMessageDate`, `customTitle`, `requests[].message.text`, `requests[].response[]` (`value`, `markdownContent`, `toolInvocationSerialized`), `requests[].result` (dokončeno), `modelId`.
-- **Ověření:** potvrzena jen horní úroveň prázdného souboru (`version: 3`). Nové verze VS Code mohou používat `.jsonl` – zatím nepodporováno.
+- **Nový formát `.jsonl`** (výchozí v aktuálním VS Code): první řádek je celý stav, další řádky jen úpravy. Čte ho `slozZaznamVsCode`; tvar i význam `modelState` (běží, hotovo, zrušeno, selhalo, čeká) jsou převzaté ze zdrojového kódu VS Code (22. 12. 2026). Existují-li oba soubory, platí `.jsonl`. Hlídá `test/copilot-vscode-zaznam.test.mjs`.
+- **Ověření:** na skutečné konverzaci zatím ne. Kdy přesně VS Code soubor během běhu přepíše, jsme neměřili; stav proto může být opožděný a čekání nese čas, ze kterého je.
 
 ### GitHub Copilot CLI – `src/connectors/copilot.js` 🧪
 

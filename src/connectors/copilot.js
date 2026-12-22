@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JsonlTail, statSafe, readJson, readdirSafe, toTs, textOf, isInjectedPrompt, clip, clipBlock, MIN, DAY } from '../util.js';
@@ -12,7 +13,50 @@ const VSCODE_ZDROJ = JE_WINDOWS
   ? '%APPDATA%\\Code\\User\\…\\chatSessions'
   : '~/Library/Application Support/Code/User/…/chatSessions';
 
-/* ---------- GitHub Copilot v VS Code (chatSessions/*.json) ---------- */
+/* ---------- GitHub Copilot v VS Code (chatSessions/*.json a *.jsonl) ---------- */
+
+// Novější VS Code ukládá konverzaci jako záznam změn (`chat.useLogSessionStorage`, výchozí zapnuto):
+// první řádek je celý stav, další řádky jen úpravy. Tvar podle objectMutationLog.ts ve zdrojovém kódu
+// VS Code: 0 = celý stav, 1 = nastavit, 2 = přidat do pole (`i` = od které pozice), 3 = smazat.
+// Rozepsaný poslední řádek se přeskočí; poškozený řádek uprostřed znamená „nevím“ (null), protože
+// stav poskládaný bez jedné úpravy by mohl tvrdit něco, co není pravda.
+export function slozZaznamVsCode(text) {
+  const radky = String(text || '').split('\n');
+  let stav;
+  for (let n = 0; n < radky.length; n++) {
+    if (!radky[n].trim()) continue;
+    let e;
+    try { e = JSON.parse(radky[n]); } catch {
+      if (n === radky.length - 1) break;
+      return null;
+    }
+    if (e?.kind === 0) { stav = e.v; continue; }
+    if (!stav || typeof stav !== 'object' || !Array.isArray(e?.k) || !e.k.length || ![1, 2, 3].includes(e.kind)) return null;
+    if (e.k.some((k) => (typeof k !== 'string' && !Number.isSafeInteger(k)) || k === '__proto__')) return null;
+    let cil = stav;
+    for (const k of e.k.slice(0, -1)) {
+      if (!cil || typeof cil !== 'object' || !Object.hasOwn(cil, k)) return null;
+      cil = cil[k];
+    }
+    if (!cil || typeof cil !== 'object') return null;
+    const klic = e.k.at(-1);
+    if (e.kind === 1) cil[klic] = e.v;
+    else if (e.kind === 3) delete cil[klic];
+    else {
+      const pole = Object.hasOwn(cil, klic) && Array.isArray(cil[klic]) ? cil[klic] : [];
+      if (e.i !== undefined) {
+        if (!Number.isSafeInteger(e.i) || e.i < 0 || e.i > pole.length) return null;
+        pole.length = e.i;
+      }
+      for (const v of Array.isArray(e.v) ? e.v : []) pole.push(v);
+      cil[klic] = pole;
+    }
+  }
+  return stav && typeof stav === 'object' ? stav : null;
+}
+
+// ResponseModelState ve VS Code (chatService.ts). Starší soubory stav nemají, tam rozhoduje `result`.
+const VSCODE_STAV = { bezi: 0, hotovo: 1, zruseno: 2, selhalo: 3, ceka: 4 };
 
 export function applyVsCodeChat(s, j, mtimeMs, now = Date.now()) {
   resetTranscript(s);
@@ -50,13 +94,31 @@ export function applyVsCodeChat(s, j, mtimeMs, now = Date.now()) {
     if (answer.trim()) pushEntry(s, { at, role: 'assistant', text: clipBlock(answer, 4000) });
     if (r.result?.errorDetails?.message) pushEntry(s, { at, role: 'error', text: clip(r.result.errorDetails.message, 400) });
     if (typeof r.modelId === 'string') s.model = r.modelId.replace(/^copilot\//, '');
-    lastComplete = Boolean(r.result);
+    const stav = r.modelState?.value;
+    touch(s, toTs(r.modelState?.completedAt));
+    lastComplete = Number.isInteger(stav) ? stav !== VSCODE_STAV.bezi && stav !== VSCODE_STAV.ceka : Boolean(r.result);
   }
   touch(s, toTs(j.lastMessageDate));
   if (typeof j.customTitle === 'string' && j.customTitle) s.title = j.customTitle;
   s.staleMs = 2 * MIN;
   s.running = requests.length > 0 && !lastComplete && now - mtimeMs < 2 * MIN;
   s.runningAt = mtimeMs;
+  // Stav konverzace určuje poslední zadání; dřívější chyba, po které práce pokračovala, už neplatí.
+  s.pending = null;
+  s.failure = null;
+  s.limit = null;
+  s.prerusenoAt = 0;
+  const posledni = requests.at(-1);
+  if (!posledni) return;
+  s.turnStartedAt = toTs(posledni.timestamp) || 0;
+  const at = toTs(posledni.modelState?.completedAt) || mtimeMs;
+  const chyba = posledni.result?.errorDetails;
+  const stav = posledni.modelState?.value;
+  // `observedAt`: soubor se po zavření VS Code nepřepíše, staré čekání proto nese čas, ze kterého je.
+  if (stav === VSCODE_STAV.ceka) s.pending = { kind: 'permission', text: ui('Copilot čeká na tvé rozhodnutí ve VS Code'), at: mtimeMs, observedAt: mtimeMs };
+  else if (stav === VSCODE_STAV.zruseno || posledni.isCanceled === true) s.prerusenoAt = at;
+  else if (chyba?.isQuotaExceeded || chyba?.isRateLimited) s.limit = { reached: true, text: clip(chyba.message || '', 300), at, source: 'transcript' };
+  else if (chyba?.message || stav === VSCODE_STAV.selhalo) s.failure = { kind: 'chyba', text: clip(chyba?.message || '', 300) || ui('Copilot skončil chybou'), at, source: 'transcript' };
 }
 
 async function workspaceFolder(chatFile) {
@@ -78,17 +140,23 @@ export function createVsCodeCopilotConnector(ctx) {
   const queue = createFileQueue(sync, 200);
 
   async function sync(file) {
-    if (!file.endsWith('.json')) return;
+    const zaznam = file.endsWith('.jsonl');
+    if (!zaznam && !file.endsWith('.json')) return;
     const parent = path.basename(path.dirname(file));
     if (parent !== 'chatSessions' && parent !== 'emptyWindowChatSessions') return;
     const stat = await statSafe(file);
     if (!stat?.isFile() || Date.now() - stat.mtimeMs > windowMs || seen.get(file) === stat.mtimeMs) return;
-    const j = await readJson(file, null);
+    // Tatáž konverzace může mít vedle nového záznamu ještě starý soubor – platí ten nový.
+    if (!zaznam && await statSafe(`${file}l`)) return;
+    const j = zaznam ? slozZaznamVsCode(await fs.readFile(file, 'utf8').catch(() => '')) : await readJson(file, null);
     seen.set(file, stat.mtimeMs);
     if (!j || !Array.isArray(j.requests) || !j.requests.length) return;
-    const s = store.ensure({ connector: 'vscode-copilot', localId: String(j.sessionId || path.basename(file, '.json')), provider: 'github', app: 'Copilot · VS Code' });
+    const s = store.ensure({ connector: 'vscode-copilot', localId: String(j.sessionId || path.basename(file, path.extname(file))), provider: 'github', app: 'Copilot · VS Code' });
     applyVsCodeChat(s, j, stat.mtimeMs);
     if (parent === 'chatSessions') s.cwd = await workspaceFolder(file);
+    if (!s.cwd && typeof j.workingDirectory === 'string' && j.workingDirectory.startsWith('file://')) {
+      try { s.cwd = fileURLToPath(j.workingDirectory); } catch { /* cesta z jiného systému */ }
+    }
     lastEventAt = Date.now();
     store.commit(s);
   }
