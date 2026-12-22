@@ -85,11 +85,25 @@ export function applyGeminiChat(s, j, mtimeMs, now = Date.now()) {
   }
   touch(s, toTs(j.startTime));
   if (typeof j.projectRoot === 'string') s.cwd = j.projectRoot;
-  const last = messages[messages.length - 1];
+  // Informace a varování (`info`, `warning`) si Gemini CLI zapisuje pro zobrazení; o stavu neříkají nic.
+  const i = messages.findLastIndex((m) => ['user', 'assistant'].includes(roleOf(m)));
+  const last = messages[i];
+  const volani = last && roleOf(last) === 'assistant' && Array.isArray(last.toolCalls) ? last.toolCalls : [];
+  const stavy = volani.map((c) => c?.status);
+  const zruseno = stavy.length > 0 && stavy.every((x) => x === 'cancelled');
+  // Po výsledku nástroje se Gemini znovu ozve. Dřív konverzace po každém nástroji vypadala hotová.
+  const nedokonceno = Boolean(last) && (roleOf(last) === 'user' || (volani.length > 0 && !zruseno));
+  // Chyba je selhání, jen když ukončila rozdělaný tah; neznámý příkaz po hotové odpovědi jím není.
+  const chyba = nedokonceno ? messages.slice(i + 1).findLast((m) => roleOf(m) === 'error') : null;
+  const at = last ? toTs(last.timestamp) || mtimeMs : 0;
   s.staleMs = 2 * MIN;
-  s.running = Boolean(last) && roleOf(last) === 'user' && now - mtimeMs < 2 * MIN;
+  s.running = nedokonceno && !chyba && now - mtimeMs < 2 * MIN;
   s.runningAt = mtimeMs;
-  s.turnStartedAt = s.running ? toTs(last.timestamp) || mtimeMs : 0;
+  s.turnStartedAt = s.running ? at : 0;
+  s.prerusenoAt = zruseno ? at : 0;
+  s.failure = chyba ? { kind: 'chyba', text: clip(partsText(chyba.content ?? chyba.parts), 300) || ui('Nástroj skončil chybou'), at: toTs(chyba.timestamp) || mtimeMs, source: 'transcript' } : null;
+  const ceka = nedokonceno && !chyba ? volani.find((c) => c?.status === 'awaiting_approval') : null;
+  s.pending = ceka ? { kind: 'permission', text: clip(ceka.description || ceka.displayName || ceka.name || '', 200) || ui('Potřebuje povolení k akci'), at: mtimeMs, observedAt: mtimeMs } : null;
 }
 
 // Čte JSONL záznam Gemini CLI přesně tak, jak ho čte samo Gemini CLI: zpráva se stejným id

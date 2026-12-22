@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { createSession } from '../src/model.js';
+import { createSession, deriveStatus } from '../src/model.js';
 import { parseGeminiJsonl, applyGeminiChat, applyQwenJsonl, geminiTokens } from '../src/connectors/gemini-family.js';
 import { startTestServer, api, tempDir } from './helpers.mjs';
 
@@ -130,4 +130,27 @@ test('Gemini CLI a Qwen Code v aplikaci: skutečné cesty, pomocník a ignorovan
     assert.equal(konektory['qwen-code'].state, 'connected');
     assert.equal(konektory['qwen-code'].count, 1, 'soubor *.runtime.json není konverzace');
   } finally { await demo.close(); }
+});
+
+test('Gemini: po nástroji pořád pracuje, zrušené není hotovo, chyba uprostřed tahu je selhání', () => {
+  const now = Date.now();
+  const stav = (...zpravy) => {
+    const s = createSession({ connector: 'gemini-cli', localId: 'x', provider: 'google', app: 'Gemini CLI' });
+    applyGeminiChat(s, { messages: zpravy.map((m, i) => ({ id: String(i), timestamp: new Date(now - 60e3 + i * 1000).toISOString(), ...m })) }, now - 5000, now);
+    const r = deriveStatus(s, now);
+    return r.done ? 'done' : r.status;
+  };
+  const dotaz = { type: 'user', content: 'Oprav test' };
+  const nastroj = (status) => ({ type: 'gemini', content: '', toolCalls: [{ id: 't', name: 'shell', status }] });
+  const odpoved = { type: 'gemini', content: 'Opraveno.' };
+  const chyba = { type: 'error', content: 'API error' };
+  assert.equal(stav(dotaz), 'working');
+  assert.equal(stav(dotaz, nastroj('success')), 'working');
+  assert.equal(stav(dotaz, nastroj('success'), { type: 'info', content: 'x' }), 'working');
+  assert.equal(stav(dotaz, nastroj('awaiting_approval')), 'needs_input');
+  assert.equal(stav(dotaz, nastroj('cancelled')), 'waiting');
+  assert.equal(stav(dotaz, nastroj('success'), odpoved), 'done');
+  assert.equal(stav(dotaz, chyba), 'failed');
+  assert.equal(stav(dotaz, odpoved, chyba), 'done', 'chyba po hotové odpovědi není selhání agenta');
+  assert.equal(stav(dotaz, chyba, dotaz), 'working');
 });
