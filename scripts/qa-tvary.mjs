@@ -276,6 +276,16 @@ for (const sirka of SIRKY) {
   await page.keyboard.press('Control+k');
   await page.waitForTimeout(300);
   vypis(`${sirka}px paleta příkazů`, await page.evaluate(zmer, PARAM));
+  // Hledání bez výsledku: celá rada pod „Nic nenalezeno“ musí být vidět bez posouvání (0.47.10 ji ořízla).
+  await page.fill('.palette-input input', 'fefeukk');
+  await page.waitForTimeout(150);
+  vypisPrazdno(`${sirka}px paleta bez výsledku`, await page.evaluate(() => {
+    const seznam = document.querySelector('.palette-list');
+    const rada = seznam?.querySelector('.pl-empty span');
+    if (!rada) return ['chybí hláška „Nic nenalezeno“ s radou'];
+    const [s, r] = [seznam.getBoundingClientRect(), rada.getBoundingClientRect()];
+    return seznam.scrollHeight > seznam.clientHeight || r.bottom > s.bottom ? [`text je oříznutý: obsah ${seznam.scrollHeight} px v okně ${seznam.clientHeight} px`] : [];
+  }));
   await page.keyboard.press('Escape');
   if (sirka > 900) {
     await page.click('.icon-btn.bell');

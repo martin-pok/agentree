@@ -12,6 +12,16 @@
 
 Priorita je desktopová aplikace (macOS, Windows), potom rozšíření. Web se mění jen kvůli pravdivosti. Níže datované zápisy jsou historie.
 
+## Přístup z telefonu: návrh, čeká na rozhodnutí vlastníka (22. 12. 2026)
+
+Otázka vlastníka: potřebujeme Tailscale, když budeme mít Apple Developer ID a můžeme udělat mobilní aplikaci?
+
+- **Mobilní aplikace Tailscale sama nenahradí.** Data jsou na počítači. Telefon mimo domov k nim potřebuje buď privátní síť (Tailscale), nebo server mezi nimi. App Store řeší jen distribuci.
+- **Základ náhrady existuje:** účet Agenteeq na webu (`/app?ucet`) ukazuje počty agentů podle stavu z libovolné sítě a bez Tailscale. Chybí název agenta, důvod čekání a upozornění.
+- **Doporučení:** nativní aplikaci teď nestavět. Rozšířit účet o šifrovaný stav agentů: klíč vznikne na počítači a telefon ho dostane z QR, server uloží jen nečitelná data. Potom upozornění. Přepisy, kód a cesty dál zůstávají jen na počítači.
+- **Než se to spustí:** změnit pravidlo „do cloudu jen čísla“ (`docs/ACCOUNTS.md`), doplnit zásady soukromí a uzavřít právní body #232.
+- **Tailscale:** zůstává beze změny, dokud náhrada nefunguje. Skrýt nebo odstranit ho jde jen se souhlasem vlastníka.
+
 ## Fronta z auditu 30. 10. 2026 (historie)
 
 Zdroj pravdy: [plný audit appky, rozšíření a webu](PRODUCT-AUDIT-2026-10-30.md). Vydané Preview je **0.46.88** (8. 11. 2026, 8 příloh, SHA-256 ověřeno proti otiskům GitHubu; obsahuje i 0.46.87), předchozí **0.46.86** (publikace 41084284085), Stable Latest **0.46.58**, veřejný Chrome Store stále **0.46.55**. Repozitář je veřejný. Produkční web odpovídá main `95093a1`.
