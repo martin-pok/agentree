@@ -16,6 +16,7 @@ import { tr, LOCALE, tomtoPocitaci } from '../i18n.js';
 import { pouzivaneNastroje } from '../nastroje.js';
 import { noveNastrojeHtml } from '../detekce-ui.js';
 import { stavAgentu, popisPoctu } from '../stav-vety.js';
+import { coNevim } from '../agent-selection.js';
 import { ze } from '../predlozky.js';
 
 const AKTIVIT_MIN = 6; // kolik řádků poslední aktivity je vidět, než se dopočítá podle volného místa
@@ -351,10 +352,10 @@ function update(topics = new Set(['all'])) {
   const running = state.runtimes.filter((r) => r.running).length;
   // Výpis procesů selhal: o běžících aplikacích víme jen to, co platilo naposledy. „0 aplikací
   // běží“ by tu byla nepravda – uživatel musí poznat, že se to nepodařilo zjistit.
-  const procesyNevim = (state.connectors || []).find((c) => c.id === 'processes')?.state === 'error';
+  const { procesyNevim, cloudNevim, zdrojNevim } = coNevim(state.connectors);
   // Prázdný profil: Agenteeq zatím nevidí žádnou konverzaci ani proces. Selhání výpisu procesů
   // mezi „prázdno“ nepatří – tam se ukáže stav agentů s větou „nepodařilo se zjistit“.
-  const prazdno = !everything.length && !all.length && !procesyNevim;
+  const prazdno = !everything.length && !all.length && !procesyNevim && !cloudNevim && !zdrojNevim;
   for (const n of el.querySelectorAll('[data-jen-s-daty]')) n.hidden = prazdno;
   fill(el, 'prazdno', prazdno ? `<div class="card">${prazdnyProfil()}</div>` : '');
 
@@ -430,7 +431,7 @@ function update(topics = new Set(['all'])) {
   // Selhání zjišťování procesů se nikdy nehlásí jako „nic neběží“.
   if (changed(topics, 'sessions', 'runtimes', 'connectors')) {
     const problemy = [...failed, ...limited];
-    const { stav, veta, poznamka } = stavAgentu({ pracuje: working.length, cekaji: needs.length, selhalo: failed.length, limit: limited.length, procesyNevim, cloudNevim: (state.connectors || []).find((c) => c.id === 'claude-desktop-code')?.cloudChyba || '', nejiste: all.filter((s) => displayStatus(s) === 'unknown').length, vzdaleneAt: (state.connectors || []).find((c) => c.id === 'claude-desktop-code' && c.state === 'connected')?.seznamAt || 0, nevidim: otevreneNevidim(), now });
+    const { stav, veta, poznamka } = stavAgentu({ pracuje: working.length, cekaji: needs.length, selhalo: failed.length, limit: limited.length, procesyNevim, cloudNevim, zdrojNevim, nejiste: all.filter((s) => displayStatus(s) === 'unknown').length, vzdaleneAt: (state.connectors || []).find((c) => c.id === 'claude-desktop-code' && c.state === 'connected')?.seznamAt || 0, nevidim: otevreneNevidim(), now });
     // Barvu stavu dostane jen dlaždice, ve které něco je (refinement.css).
     const pocty = [
       [working.length, popisPoctu('working', working.length), working.length ? 'pracuje' : '', '#/agenti?stav=working'],

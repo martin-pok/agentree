@@ -54,3 +54,21 @@ export function pocetProListu(sessions) {
     nejiste: vybrani.filter((s) => s.status === 'waiting' && s.stale).length,
   };
 }
+
+/**
+ * Co se teď nepodařilo zjistit – jedno pravidlo pro Přehled, lištu macOS i rozšíření. Dokud něco
+ * chybí, nikdo nesmí tvrdit „nikdo nepracuje“. `cloudNevim` a `zdrojNevim` = důvod z konektoru
+ * (prázdný řetězec = v pořádku). Zdroj konverzací se počítá, jen když z něj není vidět nic:
+ * částečnou chybu vysvětluje Nastavení a známí agenti v přehledu zůstávají.
+ */
+const ZDROJE_KONVERZACI = new Set(['claude-code', 'codex', 'cursor']);
+export function coNevim(connectors) {
+  const seznam = connectors || [];
+  const cloud = seznam.find((c) => c.cloudNevim);
+  const zdroj = seznam.find((c) => ZDROJE_KONVERZACI.has(c.id) && c.state === 'error' && !c.count);
+  return {
+    procesyNevim: seznam.find((c) => c.id === 'processes')?.state === 'error',
+    cloudNevim: cloud ? cloud.cloudChyba || cloud.detail || cloud.name || '' : '',
+    zdrojNevim: zdroj ? [zdroj.name, zdroj.detail].filter(Boolean).join(': ') : '',
+  };
+}

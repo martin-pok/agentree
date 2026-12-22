@@ -398,6 +398,7 @@ ne odhadnutý. Hlídá ho `test/gemini-qwen.test.mjs`.
   První řádek jsou metadata (`sessionId`, `projectHash`, `startTime`), pak zprávy s `id`; tentýž `id`
   znovu = novější verze téže zprávy (tokeny se dopisují až po dokončení), platí poslední. `$set.messages`
   nahradí historii, `$rewindTo` ji zkrátí. Pomocní agenti leží v `chats/<rodič>/*.jsonl` a patří pod rodiče.
+- **Qwen Code – stavy:** konec tahu určuje záznam `turn_result` (`completed`, `cancelled`, `error`), pokud ho verze píše; jinak se stav odvozuje z poslední zprávy.
 - **Gemini CLI – stavy:** hotovo je až po odpovědi bez `toolCalls` (výsledek nástroje se připíše k téže zprávě a další odpověď je nová). `error` uprostřed tahu = selhalo, samé `cancelled` nástroje = přerušeno, `info` a `warning` stav nemění. Vyčerpaný limit se od jiné chyby odlišit nedá.
 - **Gemini CLI – tokeny:** vstup = `input − cached + tool`, výstup = `output + thoughts`, cache zvlášť.
 - **Qwen Code – zdroj:** `~/.qwen/projects/<projekt>/chats/*.jsonl`, strom záznamů (`uuid`, `parentUuid`,

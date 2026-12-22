@@ -419,6 +419,9 @@ html[data-theme] .home-desk .decision-actions, .decision-actions { display: flex
    Dostane vlastní výšku s 10 px vzduchu nahoře i dole a zaoblený obdélník (kapsle je jen pro jeden
    řádek). Mezi položkami 2 px, aby se zvýraznění sousedů nedotýkala. */
 html[data-theme] .palette-list li:has(.pl-text small) { height: auto; min-height: 56px; padding: 10px 14px; border-radius: var(--r-md); }
+/* „Nic nenalezeno“ má pod sebou i radu: řádek roste s textem, pevná výška 44 px patří jen výsledkům. */
+.palette-list .pl-empty { height: auto; min-height: 0; }
+.palette-list .pl-empty span { line-height: 1.45; }
 .palette-list .pl-text small { margin-top: 3px; line-height: 1.35; }
 .palette-list .pl-text > span { line-height: 1.3; }
 .palette-list li[role='option'] + li[role='option'] { margin-top: 2px; }

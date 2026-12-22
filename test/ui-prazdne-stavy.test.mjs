@@ -72,7 +72,7 @@ test('Útrata: graf za posledních 6 měsíců bez dat nekreslí vymyšlenou osu
 test('prázdný profil: každá obrazovka má prázdný stav s hlavní akcí a schová falešné nuly', async () => {
   const pohled = async (jmeno) => zdroj(`public/js/views/${jmeno}.js`);
   const overview = await pohled('overview');
-  assert.match(overview, /const prazdno = !everything\.length && !all\.length && !procesyNevim;/,
+  assert.match(overview, /const prazdno = !everything\.length && !all\.length && !procesyNevim && !cloudNevim && !zdrojNevim;/,
     'Přehled: prázdno se odvozuje ze skutečných dat a selhání výpisu procesů mezi něj nepatří');
   assert.match(overview, /for \(const n of el\.querySelectorAll\('\[data-jen-s-daty\]'\)\) n\.hidden = prazdno;/);
   for (const oblast of ['tl-h', 'chart-h', 'td-h', 'act-h']) assert.match(overview, new RegExp(`aria-labelledby="${oblast}"[^>]*data-jen-s-daty`), `Přehled: ${oblast} se v prázdnu schová`);

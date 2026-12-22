@@ -65,6 +65,7 @@ import { ui } from './texty.js';
 import { ze } from '../public/js/predlozky.js';
 import { UpdateService, compareVersions } from './updates.js';
 import { prehledProRozsireni } from './prehled-rozsireni.js';
+import { coNevim as coNevimZKonektoru } from '../public/js/agent-selection.js';
 import { watchExactFile } from './watch.js';
 
 export const BIN_PATH = path.join(ROOT_DIR, 'bin', 'agenteeq.mjs');
@@ -1641,6 +1642,9 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
 
   // Volá se po každém požadavku, který prokázal token rozšíření. Na disk jen při změně nebo jednou
   // za minutu, aby konverzace posílaná každých pár sekund nezapisovala pořád dokola.
+  // Co se teď nepodařilo zjistit. Lišta i rozšíření podle toho nesmějí tvrdit „nikdo nepracuje“.
+  const coNevim = () => coNevimZKonektoru(connectorList());
+
   function extensionSeen(body, now = Date.now()) {
     const e = datastore.data.extension;
     const version = body && typeof body.version === 'string' && /^\d+\.\d+\.\d+$/.test(body.version) ? body.version : e.version;
@@ -1929,7 +1933,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     dokonceno: () => { prvniStav(); return dokonceniStartu; },
     config, host, datastore, store, alerts, secrets, notifier, connectors, runs, localChat, detekce, rozhodnuti,
     installInfo: () => ({ bin: BIN_PATH, root: ROOT_DIR, dataDir: config.dataDir }),
-    connectorList, obnovVse, povolKlicenkuClaude, stavKlicenky, slozkyProjektu, spendPayload, exportSpend, rateFeed, refreshSubscriptions, spendChanged, integrations, zaznamenejHooky, state, start, stop, openSession, createExtensionPairCode, pairExtension, pozadatOSparovani, extensionInstallation, otevriObchod, takeWebHandoff, extensionSeen, extensionStatus,
+    connectorList, obnovVse, povolKlicenkuClaude, stavKlicenky, slozkyProjektu, spendPayload, exportSpend, rateFeed, refreshSubscriptions, spendChanged, integrations, zaznamenejHooky, state, start, stop, openSession, createExtensionPairCode, pairExtension, pozadatOSparovani, extensionInstallation, otevriObchod, takeWebHandoff, coNevim, extensionSeen, extensionStatus,
     licenseStatus, activateLicense, removeLicense, ucet, ucetStav, cloudSync, vratOkno, napojeni, objev,
     createProject, updateProject, reorderProjectList, removeProject, assignToProject, exportProject, projectsPayload: () => projectsPayload(projects()),
     setProjectMedia, removeProjectMedia, readProjectMedia, projectGit, launchTeam, projectWorkAction, checkProjectBudgets, projectMonthTokens,

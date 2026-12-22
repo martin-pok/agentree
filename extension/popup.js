@@ -440,10 +440,14 @@ function vetaZdravi(z) {
     return tvar(selhalo + limit, 'Problém má {0} agent', 'Problém mají {0} agenti', 'Problém má {0} agentů');
   }
   if (z.stav === 'pozor') return tvar(z.cekaNaTebe || 0, 'Potřebuje tě {0} agent', 'Potřebují tě {0} agenti', 'Potřebuje tě {0} agentů');
-  if (z.stav === 'nevim') return tr('Nepodařilo se zjistit, co na počítači běží');
+  if (z.stav === 'nevim') return vetaNevim(z);
   if (z.pracuje) return tr('Vše běží v pořádku');
   return z.nejiste ? tvarNejiste(z.nejiste) : tr('V pořádku, nikdo nepracuje');
 }
+
+// Co se nepodařilo zjistit: procesy na počítači mají přednost, jinak agenti v cloudu.
+const vetaNevim = (z) => (z.procesyNevim ? tr('Nepodařilo se zjistit, co na počítači běží') : z.cloudNevim ? tr('Agenty v cloudu teď nevidím') : z.zdrojNevim ? tr('Část konverzací se nepodařilo přečíst') : tr('Nepodařilo se zjistit, co na počítači běží'));
+const necoNevim = (z) => Boolean(z?.procesyNevim || z?.cloudNevim || z?.zdrojNevim);
 
 // Agenti, kterým chybí čerstvý stav (naposledy pracovali) – stejně jako „?“ v liště macOS.
 const tvarNejiste = (n) => mnozne(n, 'U {0} agenta chybí čerstvý stav', 'U {0} agentů chybí čerstvý stav', 'U {0} agentů chybí čerstvý stav').replace('{0}', n);
@@ -457,8 +461,8 @@ function souhrnStavu(z, { selhaloHlaseni = false } = {}) {
   casti.push(vetaZdravi(z));
   if (z.pracuje && z.stav !== 'ok') casti.push(`${z.pracuje} ${mnozne(z.pracuje, 'pracuje', 'pracují', 'pracuje')}`);
   if (z.nejiste && (z.stav !== 'ok' || z.pracuje)) casti.push(tvarNejiste(z.nejiste));
-  if (z.procesyNevim && z.stav !== 'nevim') casti.push(tr('Nepodařilo se zjistit, co na počítači běží'));
-  return { ton: selhaloHlaseni || z.procesyNevim ? 'warn' : '', text: casti.join(' · ') };
+  if (necoNevim(z) && z.stav !== 'nevim') casti.push(vetaNevim(z));
+  return { ton: selhaloHlaseni || necoNevim(z) ? 'warn' : '', text: casti.join(' · ') };
 }
 
 async function nactiPrehled() {
@@ -567,14 +571,16 @@ function slideHtml(M) {
   }
   if (M.druh === 'nevim' || M.druh === 'klid') {
     const nevim = M.druh === 'nevim';
+    const zdravi = prehled?.zdravi || {};
+    const bezProcesu = nevim && necoNevim(zdravi) && !zdravi.procesyNevim && !M.neovereno && !M.bezPrehledu;
     const posledni = [...(prehled?.nedavne || []).map((x) => ({ title: x.title || x.app, at: x.at })), ...seznam.konverzace.filter((k) => !seznam.off.includes(k.site)).map((k) => ({ title: k.titulek || nazevSluzby(k.site), at: k.konec || k.at }))]
       .filter((x) => validniCas(x.at)).sort((a, b) => b.at - a.at)[0];
     const fakt = nevim
-      ? `<span class="chip chip--glass"><span class="dot"></span><span>${esc(tr('Agenti na počítači: nezjištěno'))}</span></span>`
+      ? `<span class="chip chip--glass"><span class="dot"></span><span>${esc(bezProcesu ? (zdravi.cloudNevim ? tr('Agenti v cloudu: nezjištěno') : tr('Konverzace: nezjištěno')) : tr('Agenti na počítači: nezjištěno'))}</span></span>`
       : posledni ? `<span class="chip chip--glass"><span class="dot"></span><span>${esc(tr('Naposledy: {0}', posledni.title))} · <span data-at="${posledni.at}">${esc(cas(posledni.at))}</span></span></span>` : '';
-    const nadpis = nevim ? (M.neovereno ? tr('Nepodařilo se ověřit spojení s Agenteeq') : M.bezPrehledu ? tr('Přehled agentů se nepodařilo načíst') : tr('Nepodařilo se zjistit, co na počítači běží')) : tr('Všechno je v klidu');
+    const nadpis = nevim ? (M.neovereno ? tr('Nepodařilo se ověřit spojení s Agenteeq') : M.bezPrehledu ? tr('Přehled agentů se nepodařilo načíst') : vetaNevim(zdravi)) : tr('Všechno je v klidu');
     const text = nevim
-      ? (M.neovereno ? `${tr('Aplikace běží, ale rozšíření od ní nedostalo odpověď. Zkusím to znovu za pár sekund.')}${overeni.duvod ? ` ${tr('Důvod: {0}.', overeni.duvod)}` : ''}` : M.bezPrehledu ? tr('Zkus obnovit. Chaty v prohlížeči sleduje rozšíření dál.') : tr('Agenteeq teď nevidí výpis procesů. Níž je jen to, co víme jistě.'))
+      ? (M.neovereno ? `${tr('Aplikace běží, ale rozšíření od ní nedostalo odpověď. Zkusím to znovu za pár sekund.')}${overeni.duvod ? ` ${tr('Důvod: {0}.', overeni.duvod)}` : ''}` : M.bezPrehledu ? tr('Zkus obnovit. Chaty v prohlížeči sleduje rozšíření dál.') : bezProcesu ? tr('Důvod najdeš v Agenteeq na Přehledu. Níž je jen to, co víme jistě.') : tr('Agenteeq teď nevidí výpis procesů. Níž je jen to, co víme jistě.'))
       : tr('Nikdo teď nepracuje a žádný agent nečeká na tvé rozhodnutí.');
     return `<div class="calm">
       <span class="calm-bot" data-s="tile"${nevim ? ' data-nevim' : ''}>${ROBOT}</span>
@@ -898,7 +904,7 @@ function vykresli() {
   else if (pripojeno) {
     // Klid a nezjištěný stav už reflektor říká celou větou – souhrn by ji jen opakoval.
     const vReflektoru = ['klid', 'nevim'].includes(modelReflektoru().druh);
-    s = vReflektoru && !selhaloHlaseni && !(prehled?.zdravi?.procesyNevim && prehled.zdravi.stav !== 'nevim') ? null : souhrnStavu(prehled?.zdravi || null, { selhaloHlaseni });
+    s = vReflektoru && !selhaloHlaseni && !(necoNevim(prehled?.zdravi) && prehled.zdravi.stav !== 'nevim') ? null : souhrnStavu(prehled?.zdravi || null, { selhaloHlaseni });
   }
   souhrn.hidden = !s;
   if (s) { souhrn.textContent = sazba(s.text); souhrn.dataset.tone = s.ton; }
@@ -1122,7 +1128,7 @@ async function render() {
   seznam.pripojeno = true;
   rezim = 'sparovano';
   // Známé chyby (nedoručené hlášení, nová verze, nezjištěné procesy) ztlumí „Připojeno“ do okru.
-  const varovani = outdated || Boolean(lastStatus && !lastStatus.ok) || Boolean(prehled?.zdravi?.procesyNevim) || !prehled;
+  const varovani = outdated || Boolean(lastStatus && !lastStatus.ok) || necoNevim(prehled?.zdravi) || !prehled;
   nastavPill(varovani ? 'warn' : 'ok', 'Připojeno');
   vykresli();
 }

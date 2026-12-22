@@ -319,10 +319,13 @@ function vratFokus(el, { selector, picker }) {
 // straně, kam se dá ještě posunout – když se vejde všechno, nekreslí se nic, jinak by
 // doznění zbytečně stmívalo krajní tlačítko.
 
-function znacky(el) {
-  const zbyva = el.scrollWidth - el.clientWidth;
-  el.classList.toggle('je-vlevo', zbyva > 1 && el.scrollLeft > 1);
-  el.classList.toggle('je-vpravo', zbyva > 1 && el.scrollLeft < zbyva - 1);
+function znacky(...prvky) {
+  // Nejdřív všechno změřit, pak teprve zapisovat – střídání by vynutilo nové rozvržení pro každý prvek.
+  const miry = prvky.map((el) => [el, el.scrollWidth - el.clientWidth, el.scrollLeft]);
+  for (const [el, zbyva, posun] of miry) {
+    el.classList.toggle('je-vlevo', zbyva > 1 && posun > 1);
+    el.classList.toggle('je-vpravo', zbyva > 1 && posun < zbyva - 1);
+  }
 }
 
 let naplanovano = false;
@@ -334,13 +337,13 @@ export function oznacRolovani() {
   // Po vložení HTML ještě neproběhlo rozvržení; měřit hned by dalo scrollWidth starého obsahu.
   requestAnimationFrame(() => {
     naplanovano = false;
-    for (const el of document.querySelectorAll('.seg, .chips--rada')) {
-      if (!el._rolovani) {
-        el._rolovani = true;
-        el.addEventListener('scroll', () => znacky(el), { passive: true });
-      }
-      znacky(el);
+    const prvky = [...document.querySelectorAll('.seg, .chips--rada')];
+    for (const el of prvky) {
+      if (el._rolovani) continue;
+      el._rolovani = true;
+      el.addEventListener('scroll', () => znacky(el), { passive: true });
     }
+    znacky(...prvky);
   });
 }
 

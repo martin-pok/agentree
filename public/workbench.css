@@ -449,7 +449,7 @@ body:has(> .pomocnik:not([hidden])) .main { padding-bottom: calc(var(--pm-spodek
 .pm-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; overscroll-behavior: contain; overflow-anchor: none; }
 .pm-msg { max-width: 92%; padding: 10px 14px; border-radius: var(--r-lg); font-size: 14px; line-height: 1.5; }
 .pm-msg p { margin: 0; }
-.pm-msg p + p, .pm-msg p + ul, .pm-msg ul + p { margin-top: 8px; }
+.pm-msg > :is(p, ul):not(:first-child) { margin-top: 8px; }
 .pm-msg--on { align-self: flex-start; background: var(--paper); color: var(--ink); border-bottom-left-radius: var(--r-sm); }
 .pm-msg--ja { align-self: flex-end; background: var(--action); color: var(--on-action); border-bottom-right-radius: var(--r-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pm-tip { color: var(--ink-2); }

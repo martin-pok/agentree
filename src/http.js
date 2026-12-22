@@ -609,7 +609,7 @@ export function createHttpServer(app, existingServer = null) {
     ['POST', /^\/api\/extension\/prehled$/, async (req) => {
       if (!extensionOk(req)) throw new HttpError(401, EXTENSION_UNPAIRED);
       app.extensionSeen();
-      return prehledProRozsireni(store.list(), { procesyNevim: app.connectors.processes?.status?.().state === 'error' });
+      return prehledProRozsireni(store.list(), app.coNevim());
     }, { token: true }],
     // Explicitní kliknutí v okně spárovaného rozšíření. Chrome nikdy nedostane
     // lokální klíč WKWebView ani přístup k přepisu: pouze požádá native shell,

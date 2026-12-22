@@ -716,8 +716,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             // (e.g. remote Claude Code when Claude Desktop has not reloaded its session list).
             // They must never be shown as a confident zero.
             let uncertain = max(0, min(data["uncertain"] as? Int ?? 0, 999))
-            let title = uncertain == 0 ? " \(active)" : (active == 0 ? " ?" : " \(active)+")
-            let tip = uncertain == 0
+            // The process list or the cloud account could not be read: same rule.
+            let unknown = data["unknown"] as? Bool ?? false
+            let title = uncertain == 0 && !unknown ? " \(active)" : (active == 0 ? " ?" : " \(active)+")
+            let tip = uncertain == 0 && unknown
+                ? localized("Agenteeq – aktivně pracující agenti: \(active); ostatní se nepodařilo zjistit", "Agenteeq – active agents: \(active); couldn’t check the rest")
+                : uncertain == 0
                 ? localized("Agenteeq – aktivně pracující agenti: \(active)", "Agenteeq – active agents: \(active)")
                 : localized("Agenteeq – aktivně pracující agenti: \(active); u dalších \(uncertain) chybí čerstvý stav (naposledy pracovali)", "Agenteeq – active agents: \(active); \(uncertain) more have no fresh status")
             statusItem.button?.title = title

@@ -8,6 +8,8 @@ test('native menu count is separate from attention badge and updates with sessio
   const swift = await fs.readFile(new URL('../desktop/Agenteeq.swift', import.meta.url), 'utf8');
   assert.ok(server.includes('pocetProListu(sessions)'), 'menu bar uses the same agent selection as overview and extension');
   assert.ok(server.includes("type: 'running-agents', count: running, uncertain: nejiste"));
+  assert.ok(server.includes('app.coNevim()') && server.includes('uncertain: nejiste, unknown'), 'unreadable processes or cloud are reported');
+  assert.ok(swift.includes('uncertain == 0 && !unknown ?'), 'unreadable source: never a confident 0');
   assert.ok(server.includes('setInterval(badge, 15_000)'), 'time-based status expiry must refresh the menu bar');
   assert.ok(server.includes('!== lastRunningKey'), 'unchanged counts must not produce duplicate events');
   assert.ok(server.includes("app.store.on('session', scheduleBadge)"));
