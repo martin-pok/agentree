@@ -4,7 +4,7 @@ import { touch, pushEntry, resetTranscript } from '../model.js';
 import { createFileQueue, listFiles, nedavnePrvni } from '../watch.js';
 import { createKorenyPrepisu, rozbalCestu } from '../koreny-prepisu.js';
 import { ui } from '../texty.js';
-import { POCITAC } from '../platform.js';
+import { POCITAC, prikazSProfilem, prostrediProfilu } from '../platform.js';
 import { createCodexTerminalTasks } from './codex-terminal-tasks.js';
 
 const UUID_TAIL = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -347,7 +347,7 @@ export function createCodexConnector(ctx) {
         if (p.cwd) s.cwd = p.cwd;
         s.app = codexAppName(p.originator);
         if (p.git?.branch) s.branch = p.git.branch;
-        if (p.id) s.resume = `codex resume ${p.id}`;
+        if (p.id) s.resume = prikazSProfilem(`codex resume ${p.id}`, prostrediProfilu('codex', s.profil));
         const sub = subagentOf(p);
         if (sub) {
           s.parentId = sub.parentId;
@@ -503,6 +503,7 @@ export function createCodexConnector(ctx) {
       files.set(file, st);
     }
     const s = store.ensure({ connector: 'codex', localId: st.localId, provider: 'openai', app: 'Codex' });
+    s.profil = { domov: st.domov, vychozi: st.domov === path.resolve(config.sourceHome, '.codex') };
     // A real rollout supersedes metadata discovered through thread/list.
     s.metadataOnly = false;
     s.source = 'local';

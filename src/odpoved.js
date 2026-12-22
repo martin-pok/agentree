@@ -95,6 +95,7 @@ export function planOdpovedi(s, input, kontext) {
       prompt: text,
       sessionId: s.id,
       permission: opravneni,
+      profil: s.profil || null,
       argv: [kontext.claude, '-p', '--resume', s.localId, '--permission-mode', opravneni, '--', text],
     },
   };

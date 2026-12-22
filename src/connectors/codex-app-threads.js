@@ -5,7 +5,7 @@ import { clip, DAY } from '../util.js';
 import { touch } from '../model.js';
 import { codexAppName, readableCodexTitle } from './codex.js';
 import { ui } from '../texty.js';
-import { JE_MAC } from '../platform.js';
+import { JE_MAC, prikazSProfilem, prostrediProfilu } from '../platform.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -139,11 +139,11 @@ export function createCodexAppThreadsConnector({ store, config, codexCloudBin, c
       for (const home of new Set(codexHomes())) if (!nativeBin || home !== defaultHome) sources.push([cliBin || nativeBin, home]);
       const pages = await Promise.all(sources.map(([bin, home]) => readThreads(bin, home)));
       if (pages.every((page) => !page)) { lastError = ui('Seznam vláken aplikace Codex není dostupný.'); return; }
-      const threads = [...new Map(pages.flatMap((page) => page || []).map((thread) => [thread.id, thread])).values()];
+      const threads = [...new Map(pages.flatMap((page, i) => (page || []).map((thread) => [thread.id, { thread, domov: path.resolve(sources[i][1]) }]))).values()];
       lastError = '';
       lastEventAt = now;
       count = 0;
-      for (const raw of threads) {
+      for (const { thread: raw, domov } of threads) {
         const t = normalizeCodexAppThread(raw, now);
         if (!t || now - t.updatedAt > config.windowDays * DAY) continue;
         count++;
@@ -158,7 +158,8 @@ export function createCodexAppThreadsConnector({ store, config, codexCloudBin, c
         if (t.title) s.title = t.title;
         if (t.cwd) s.cwd = t.cwd;
         if (t.model) s.model = t.model;
-        s.resume = `codex resume ${t.id}`;
+        s.profil = { domov, vychozi: domov === path.resolve(defaultHome) };
+        s.resume = prikazSProfilem(`codex resume ${t.id}`, prostrediProfilu('codex', s.profil));
         s.staleMs = 45_000;
         s.running = t.active;
         s.runningAt = t.active ? now : 0;

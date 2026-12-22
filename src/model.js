@@ -52,6 +52,7 @@ export function createSession({ connector, localId, provider, app, source = 'loc
     pr: null,
     costUsd: null,
     resume: null,
+    profil: null,         // { domov, vychozi } – profil nástroje, ze kterého konverzace je (platform.js#prostrediProfilu)
     url: null,
     transcript: [],
     seq: 0,

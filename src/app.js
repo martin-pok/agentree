@@ -46,7 +46,7 @@ import { createLanAccess } from './lan.js';
 import { createPush } from './push.js';
 import { detectTunnels, remoteAdvice, remoteUrl } from './tunnel.js';
 import { AGENT_TYPES, MAX_AGENTS, normalizeAgent, probeAgent } from './custom-agents.js';
-import { appInstalled, oknoDoPopredi, otevritVProhlizeciSRozsirenim, idRozbalenehoRozsireni, SYSTEM, POCITAC } from './platform.js';
+import { appInstalled, prostrediProfilu, oknoDoPopredi, otevritVProhlizeciSRozsirenim, idRozbalenehoRozsireni, SYSTEM, POCITAC } from './platform.js';
 import { detectLaunchEnv, findCodexBinary, launchTargets, planLaunch, writePromptFile, promptFilePath, MODES, PROMPT_MAX } from './launcher.js';
 import { verifyLicense } from './license.js';
 import { PLANS, PAID_FEATURES, planOf, canUse } from './plans.js';
@@ -270,8 +270,10 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   let apps = {};
   // Poslední výpis procesů pro volbu akce „Terminál“ (src/openers.js#planOpen). Objekt, ne proměnná
   // níž: decorate se může volat dřív, než createApp dojde k výpisu procesů.
-  const procesyProOtevreni = { seznam: null };
-  const moznostiOtevreni = (s) => ({ aplikace: config.openApps, bezi: config.processes ? beziVeSlozce(s, procesyProOtevreni.seznam) : null });
+  // `shellEnv` = CLAUDE_CONFIG_DIR a CODEX_HOME z přihlašovacího shellu, ve kterém poběží Terminál.
+  const procesyProOtevreni = { seznam: null, shellEnv: {} };
+  const moznostiOtevreni = (s) => ({ aplikace: config.openApps, bezi: config.processes ? beziVeSlozce(s, procesyProOtevreni.seznam) : null,
+    profil: store.get(s.id)?.profil || null, shellEnv: procesyProOtevreni.shellEnv });
   store.decorate = (summary) => {
     summary.open = openTargets(summary, apps, moznostiOtevreni(summary));
     Object.assign(summary, resolveProject(summary, projects(), { worktreeRoot }));
@@ -1047,6 +1049,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     if (config.launchAgents && config.openMode === 'exec') {
       launchEnv = await detectLaunchEnv({ ollama, home: config.sourceHome });
       launchDetected = true;
+      procesyProOtevreni.shellEnv = launchEnv.env || {};
       if (launchEnv.env?.CLAUDE_CONFIG_DIR) await connectors['claude-code']?.pridejKoren(path.join(launchEnv.env.CLAUDE_CONFIG_DIR, 'projects'));
       if (launchEnv.env?.CODEX_HOME) await connectors.codex?.pridejDomov(launchEnv.env.CODEX_HOME);
     } else launchEnv = { bins: dry ? DRY_BINS : {}, chatgptApp: dry, claudeApp: dry, ollama: await ollama.models() };
@@ -1152,8 +1155,12 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     const r = planOdpovedi(s, input, kontextOdpovedi());
     if (!r.ok) return { status: r.status, error: r.error, field: r.field, kod: r.kod };
     const plan = r.plan;
-    if (dry) return { ok: true, dry: true, plan: { argv: plan.argv, cwd: plan.cwd } };
-    const started = runs.start({ agent: plan.agent, label: plan.label, argv: plan.argv, cwd: plan.cwd, prompt: plan.prompt, sessionId: plan.sessionId, projectId: null });
+    // Odpověď běží v profilu konverzace, tedy pod její licencí, ne pod výchozím přihlášením.
+    const { nastav, zrus } = prostrediProfilu('claude-code', plan.profil, process.env);
+    if (dry) return { ok: true, dry: true, plan: { argv: plan.argv, cwd: plan.cwd, nastav, zrus } };
+    const env = { ...process.env, ...nastav };
+    for (const k of zrus) delete env[k];
+    const started = runs.start({ agent: plan.agent, label: plan.label, argv: plan.argv, cwd: plan.cwd, prompt: plan.prompt, sessionId: plan.sessionId, projectId: null, env });
     if (started.status === 'failed') return { status: 502, error: ui('{0} se nepodařilo spustit: {1}', plan.label, started.error) };
     const { logFile, ...run } = started;
     return { ok: true, run };
@@ -1777,7 +1784,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     if (ext.reason && !config.quiet) console.error('Agenteeq:', ext.reason);
     const whoami = hostIdentity ? Promise.resolve() : fullUserName().then((jmeno) => { if (jmeno) host.fullName = jmeno; });
     const launchReady = refreshLaunch().catch((err) => console.error('Agenteeq: zjištění spustitelných agentů selhalo:', err.message));
-    apps = dry ? ALL_APPS : config.openApps && config.openMode === 'exec' ? await detectApps() : {};
+    apps = dry ? ALL_APPS : config.openApps && config.openMode === 'exec' ? await detectApps({ home: config.sourceHome }) : {};
     const results = await Promise.allSettled(list.map((c) => c.start()));
     results.forEach((r, i) => { if (r.status === 'rejected') console.error(`Agenteeq: konektor ${list[i].id} selhal:`, r.reason?.message || r.reason); });
     // Okno se otevře hned, jakmile konektory načtou nedávné konverzace. Hledání nainstalovaných

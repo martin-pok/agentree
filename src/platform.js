@@ -276,7 +276,7 @@ export const jeAbsolutniCesta = (p) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(String(p
  * jen skončí chybou a nic dalšího se nespustí. -LiteralPath, aby `[ ]` ve jméně nebyly zástupné
  * znaky. Na skutečném Windows neověřeno (docs/CONNECTORS.md).
  */
-export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM) {
+export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM, profil = null) {
   const cil = String(slozka || '');
   if (!cil || /[\r\n\0]/.test(cil)) return null;
   const holy = (a) => /^[\w.-]+$/.test(String(a));
@@ -284,9 +284,42 @@ export function prikazVeSlozce(slozka, program, args = [], system = SYSTEM) {
     if (cil.includes('"') || !args.every(holy)) return null;
     // \u0060 = zpětný apostrof, únikový znak PowerShellu; \u201c–\u201e typografické uvozovky.
     const uvnitr = cil.replace(/[\u0060$\u201c\u201d\u201e]/g, (z) => '\u0060' + z);
-    return `Set-Location -LiteralPath "${uvnitr}"; ${[program, ...args].join(' ')}`;
+    const prikaz = prikazSProfilem([program, ...args].join(' '), profil, system);
+    return prikaz && `Set-Location -LiteralPath "${uvnitr}"; ${prikaz}`;
   }
-  return `cd ${shellQuote(cil)} && ${[program, ...args.map((a) => (holy(a) ? a : shellQuote(a)))].join(' ')}`;
+  const prikaz = prikazSProfilem([program, ...args.map((a) => (holy(a) ? a : shellQuote(a)))].join(' '), profil, system);
+  return prikaz && `cd ${shellQuote(cil)} && ${prikaz}`;
+}
+
+// Profil nástroje = složka s přihlášením a konverzacemi. Druhá licence mívá vlastní.
+export const PROMENNA_PROFILU = { 'claude-code': 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME' };
+
+/**
+ * Co změnit v prostředí, aby nástroj pokračoval v profilu, ze kterého konverzace je. Bez toho by
+ * `claude --resume` hledal konverzaci druhé licence ve výchozím profilu, tedy pod cizím účtem.
+ * `profil` = { domov, vychozi } z konektoru, `env` = prostředí, ve kterém se příkaz spustí.
+ * Výchozí profil proměnnou nenastavuje (Claude Code s ní hledá jiné přihlášení), jen ruší cizí.
+ * Vrací { nastav: { PROMĚNNÁ: složka }, zrus: [PROMĚNNÁ] }.
+ */
+export function prostrediProfilu(connector, profil, env = {}) {
+  const promenna = PROMENNA_PROFILU[connector];
+  if (!promenna || !profil?.domov) return { nastav: {}, zrus: [] };
+  if (!profil.vychozi) return { nastav: { [promenna]: profil.domov }, zrus: [] };
+  const jina = env?.[promenna] && path.resolve(env[promenna]) !== path.resolve(profil.domov);
+  return { nastav: {}, zrus: jina ? [promenna] : [] };
+}
+
+/** Příkaz pro terminál doplněný o profil (výsledek prostrediProfilu). null = bezpečně složit nejde. */
+export function prikazSProfilem(prikaz, profil, system = SYSTEM) {
+  const nastav = Object.entries(profil?.nastav || {});
+  const zrus = profil?.zrus || [];
+  if (nastav.some(([, v]) => /[\r\n\0]/.test(v) || (system === 'windows' && v.includes('"')))) return null;
+  if (system === 'windows') {
+    return [...zrus.map((k) => `Remove-Item Env:${k} -ErrorAction SilentlyContinue; `),
+      ...nastav.map(([k, v]) => `$env:${k} = "${v.replace(/[\u0060$\u201c\u201d\u201e]/g, (z) => '\u0060' + z)}"; `), prikaz].join('');
+  }
+  // `unset`, ne `env -u`: program smí být v shellu jen zástupce (alias starší instalace Claude Code).
+  return [...(zrus.length ? [`unset ${zrus.join(' ')} && `] : []), ...nastav.map(([k, v]) => `${k}=${shellQuote(v)} `), prikaz].join('');
 }
 
 /** Příkaz, kterým se v systému hledá program v PATH. */

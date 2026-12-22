@@ -5,7 +5,7 @@ import { createFileQueue, listFiles, nedavnePrvni } from '../watch.js';
 import { createKorenyPrepisu, rozbalCestu } from '../koreny-prepisu.js';
 import { verifiedProfileForTranscript } from '../provider-accounts.js';
 import { ui } from '../texty.js';
-import { POCITAC, prikazVeSlozce } from '../platform.js';
+import { POCITAC, SYSTEM, prikazVeSlozce, prostrediProfilu } from '../platform.js';
 
 export const LIMIT_RE = /(hit your .{0,40}limit|usage limit reached|limit reached|spend limit)/i;
 
@@ -518,6 +518,8 @@ export function createClaudeCodeConnector(ctx) {
       observedAt: profile.observedAt, verified: true,
     }).ok;
   }
+  // Profily, které Claude Code použije sám bez CLAUDE_CONFIG_DIR.
+  const vychoziDomovy = new Set(korenyClaudeCode({ home: config.sourceHome }).map((k) => path.dirname(k)));
   let lastEventAt = 0;
   let lastHookAt = 0;
   let exists = false;
@@ -564,7 +566,7 @@ export function createClaudeCodeConnector(ctx) {
   // Tvar příkazu (POSIX shell, nebo PowerShell na Windows) určuje src/platform.js. ID vzniká
   // ze jména souboru; s pomlčkou na začátku by se z něj stal přepínač (stejně jako src/openers.js).
   function setResume(s, localId) {
-    if (s.cwd && /^[A-Za-z0-9_][\w.-]*$/.test(String(localId || ''))) s.resume = prikazVeSlozce(s.cwd, 'claude', ['--resume', localId]);
+    if (s.cwd && /^[A-Za-z0-9_][\w.-]*$/.test(String(localId || ''))) s.resume = prikazVeSlozce(s.cwd, 'claude', ['--resume', localId], SYSTEM, prostrediProfilu('claude-code', s.profil));
   }
 
   // Přepisy pomocných agentů (Task) leží o dvě úrovně hlouběji:
@@ -647,6 +649,8 @@ export function createClaudeCodeConnector(ctx) {
       if (lines.length) pomocnikPracoval(f.parentLocalId, lines);
     }
     // Pomocného agenta nelze samostatně obnovit – příkaz `claude --resume` platí jen pro rodiče.
+    const domov = path.dirname(koreny.najdi(file)?.koren || '');
+    if (path.isAbsolute(domov)) s.profil = { domov, vychozi: vychoziDomovy.has(domov) };
     if (!f.parentLocalId) setResume(s, f.localId);
     // Konec tahu je v přepisu explicitní (end_turn, přerušení, chyba API, hook Stop). Dlouhé přemýšlení
     // modelu nezapisuje nic, proto „pracuje“ drží až 30 min a teprve pak přejde do stavu bez aktivity.
