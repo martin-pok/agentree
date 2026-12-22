@@ -4,6 +4,26 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
+    version: '0.47.10', date: '2026-12-22', title: 'Správné okno, správný účet',
+    items: [
+      'Klik u běžícího agenta tě přepne do okna, kde opravdu běží: Terminal, iTerm, Warp, VS Code a další. V Terminálu a iTermu rovnou do správného panelu.',
+      'Máš-li víc licencí, konverzace vždy pokračuje pod tou, ze které je.',
+      'Po přihlášení jiného účtu zůstanou starší konverzace u účtu, pod kterým běžely.',
+      'U Codex Cloudu vidíš skutečný důvod, když nová verze Codexu seznam úloh nenabízí.',
+      'Seznam agentů je při živých změnách plynulejší.',
+    ],
+    en: {
+      title: 'The right window, the right account',
+      items: [
+        'Clicking a running agent takes you to the window it actually runs in: Terminal, iTerm, Warp, VS Code and more. In Terminal and iTerm it goes straight to the right tab.',
+        'With more than one licence, a conversation always continues under the one it belongs to.',
+        'After you sign in with another account, older conversations stay with the account they ran under.',
+        'Codex Cloud shows the real reason when a newer Codex version does not offer the task list.',
+        'The agent list is smoother during live changes.',
+      ],
+    },
+  },
+  {
     version: '0.47.9', date: '2026-12-20', title: 'Aktualizace připravené na nové jméno',
     items: ['Aktualizace fungují dál i po přejmenování projektu – balíček se ověřuje stejně přísně (jméno, verze, velikost a otisk).'],
     en: { title: 'Updates ready for the new name', items: ['Updates keep working after the project is renamed – each package is still verified just as strictly (name, version, size and fingerprint).'] },

@@ -140,7 +140,7 @@ function appPlan(s, apps, profil) {
 // Výchozí je „umí“: tahle funkce jen skládá plán a o schopnostech systému rozhoduje
 // volající (src/app.js podle config.openApps). Kdyby si to funkce zjišťovala sama,
 // nešla by otestovat pro jiný systém, než na kterém zrovna běží test.
-export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null, profil = null, shellEnv = {} } = {}) {
+export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null, okno = null, profil = null, shellEnv = {} } = {}) {
   if (!s) return null;
   if (target === 'app') {
     // Odkaz na webovou konverzaci otevře prohlížeč, a ten je všude – na rozdíl od `open -a`.
@@ -154,7 +154,14 @@ export function planOpen(s, target, apps = {}, { aplikace = true, bezi = null, p
     // Nový `--resume` by ji rozdvojil (dva procesy nad jednou konverzací), proto se Terminál
     // jen přepne do popředí. `--resume` jen když víme, že tam nic neběží, nebo když to nevíme
     // (dřívější chování – příkaz si jde vždy i zkopírovat).
-    if (zPrikazoveRadky(s) && bezi === true) {
+    // `okno` = aplikace a panel, ve kterých proces opravdu běží (src/odpoved.js#oknoKonverzace);
+    // bez nich se přepne do Terminálu.
+    if (okno?.app && (s.proces || (zPrikazoveRadky(s) && bezi === true))) {
+      const jeTerminal = okno.app === 'Terminal';
+      return { kind: 'open', args: ['-a', okno.app], ...(okno.tty && SKRIPTY_PANELU[okno.app] ? { panel: okno.tty } : {}),
+        label: jeTerminal ? ui('Terminál') : okno.app, title: jeTerminal ? ui('Přepnout do Terminálu') : ui('Přepnout do {0}', okno.app) };
+    }
+    if (zPrikazoveRadky(s) && bezi === true && !s.proces) {
       return { kind: 'open', args: ['-a', 'Terminal'], label: ui('Terminál'), title: ui('Přepnout do Terminálu') };
     }
     const command = terminalCommand(s, apps, { profil, shellEnv });
@@ -206,6 +213,20 @@ export async function copyToClipboard(text, { dry = false } = {}) {
 
 const TERMINAL_SCRIPT = ['on run argv', 'tell application "Terminal"', 'activate', 'do script (item 1 of argv)', 'end tell', 'end run'];
 
+// Přesný panel podle terminálového zařízení. Umí to jen Terminal a iTerm; jinde (a když se panel
+// nenajde nebo macOS ovládání nepovolí) se jen přepne do aplikace. Zařízení jde jako argument, ne do skriptu.
+const najdiPanel = (id, uvnitr) => ['on run argv', 'set hledany to item 1 of argv', `tell application id "${id}"`, 'repeat with w in windows', 'try', 'repeat with t in tabs of w', ...uvnitr, 'end repeat', 'end try', 'end repeat', 'end tell', 'return "nenalezen"', 'end run'];
+export const SKRIPTY_PANELU = {
+  Terminal: najdiPanel('com.apple.Terminal', ['if tty of t is hledany then', 'set selected of t to true', 'set index of w to 1', 'activate', 'return "ok"', 'end if']),
+  iTerm: najdiPanel('com.googlecode.iterm2', ['repeat with p in sessions of t', 'if tty of p is hledany then', 'select w', 'select t', 'select p', 'activate', 'return "ok"', 'end if', 'end repeat']),
+};
+async function ukazPanel(plan, runImpl = run) {
+  const skript = SKRIPTY_PANELU[plan.args[1]];
+  if (!skript || !/^\/dev\/ttys\d{1,5}$/.test(plan.panel || '')) return false;
+  const r = await runImpl('osascript', [...skript.flatMap((l) => ['-e', l]), plan.panel], { timeout: 6000 });
+  return r.ok && r.stdout.trim() === 'ok';
+}
+
 export async function executeOpen(plan, { dry = false } = {}) {
   if (dry) return { ok: true, dry: true };
   if (plan.kind === 'open') {
@@ -222,6 +243,7 @@ export async function executeOpen(plan, { dry = false } = {}) {
       await run(prikaz.cmd, prikaz.args, { timeout: 8000 });
       return { ok: true };
     }
+    if (plan.panel && await ukazPanel(plan)) return { ok: true };
     const r = await run('open', plan.args, { timeout: 8000 });
     return r.ok ? { ok: true } : { ok: false, error: r.stderr.trim() ? `${plan.label}: ${r.stderr.trim()}` : ui('{0}: aplikaci se nepodařilo otevřít', plan.label) };
   }

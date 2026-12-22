@@ -139,8 +139,29 @@ export function slozkyZLsof(vystup) {
   return out;
 }
 
+// Aplikace, ve kterých na macOS běží příkazová řádka: `app` = jméno pro `open -a`. Klíč se hledá mezi
+// rodiči procesu agenta, jméno se nikdy nebere z výpisu. iTerm drží shelly v pomocníkovi iTermServer.
+export const APLIKACE_TERMINALU = [
+  { app: 'Terminal', test: /^\/.*\/Terminal\.app\/Contents\// },
+  { app: 'iTerm', test: /^\/.*\/(?:iTerm\.app\/Contents\/|iTermServer)/ },
+  ...['Warp', 'Ghostty', 'kitty', 'WezTerm', 'Alacritty', 'Hyper', 'Tabby', 'Zed', 'Cursor', 'Windsurf', 'Visual Studio Code', 'IntelliJ IDEA', 'PyCharm', 'WebStorm']
+    .map((app) => ({ app, test: new RegExp(`^/.*/${app}\\.app/Contents/`) })),
+];
+
+/** Ve které aplikaci proces běží: projde rodiče ve výpisu. '' = nezjištěno (tmux, ssh, jiný systém). */
+export function aplikaceProcesu(pid, podlePid) {
+  let p = podlePid.get(podlePid.get(pid)?.ppid);
+  for (let i = 0; p && i < 24; i++) {
+    const nalez = APLIKACE_TERMINALU.find((a) => a.test.test(p.args));
+    if (nalez) return nalez.app;
+    p = p.ppid === p.pid ? null : podlePid.get(p.ppid);
+  }
+  return '';
+}
+
 /**
- * Pracovní složka a vyžádané proměnné prostředí procesů: Map pid → { cwd, env }.
+ * Pracovní složka a vyžádané proměnné prostředí procesů: Map pid → { cwd, env, tty? }.
+ * `tty` (jen macOS) = terminálové zařízení procesu, podle něj se najde přesný panel (src/openers.js).
  * macOS: lsof a ps -E (jen procesy téhož uživatele). Linux: /proc. Windows: prázdné – bez nativního
  * kódu cizí proces nepřečteme a hádat nebudeme; volající se pak obejde bez složky.
  */
@@ -151,6 +172,11 @@ export async function detailyProcesu(pids, jmena = [], { runImpl = run, cti = fs
     const seznam = pids.join(',');
     const lsof = await runImpl('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', seznam], { timeout: 4000 });
     for (const [pid, cwd] of slozkyZLsof(lsof.stdout)) if (out.has(pid)) out.get(pid).cwd = cwd;
+    const tty = await runImpl('ps', ['-o', 'pid=,tty=', '-p', seznam], { timeout: 4000 });
+    for (const radek of String(tty.stdout || '').split('\n')) {
+      const m = /^\s*(\d+)\s+(ttys\d{1,5})\s*$/.exec(radek);
+      if (m && out.has(Number(m[1]))) out.get(Number(m[1])).tty = `/dev/${m[2]}`;
+    }
     if (jmena.length) {
       const ps = await runImpl('ps', ['-wwE', '-o', 'pid=,command=', '-p', seznam], { timeout: 4000 });
       for (const radek of String(ps.stdout || '').split('\n')) {

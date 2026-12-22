@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.47.10 – 2026-12-22 · Správné okno, správný účet
+
+- **Klik u běžícího agenta vede tam, kde opravdu běží:** Agenteeq pozná Terminal, iTerm, Warp, Ghostty, VS Code, Cursor a další. V Terminálu a iTermu najde přesný panel (Beta). Dřív se vždy přepnul Terminal. Přepnout se dá i k agentovi, který ještě nemá přepis.
+- **Druhá licence pokračuje pod svým účtem:** Terminál, zkopírovaný příkaz i odpověď z aplikace otevřou konverzaci v profilu, ze kterého je (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
+- **Přepnutí účtu nemíchá historii:** když se v profilu přihlásí jiný účet Claude nebo Codexu, dřívější konverzace mu nepřipadnou. Když se neví, čí konverzace byla, zůstane bez účtu.
+- **Codex Cloud říká pravdu:** Codex od verze 0.175 nemá příkaz pro seznam cloudových úloh. Agenteeq to napíše, místo aby hlásil nepřihlášený účet. Se starší verzí čte úlohy všech účtů a dokončenou úlohu ukáže jako hotovou.
+- **Plynulejší seznam agentů:** živá událost překreslí jen změněné řádky. Při 40 agentech je nejdelší záseknutí o 25–48 % kratší (měřeno v Chromiu se zpomaleným procesorem).
+- **Codex.app a složka Aplikace uživatele:** Agenteeq najde i samostatnou aplikaci Codex a aplikace nainstalované jen pro jednoho uživatele.
+
 ## 0.47.9 – 2026-12-20 · Aktualizace připravené na nové jméno
 
 - **Aktualizace přežijí přejmenování projektu:** aplikace, náhled stažení i instalační skript přijmou balíček z původní i z budoucí adresy repozitáře. Kontrola jména souboru, verze, velikosti a otisku SHA-256 zůstává stejně přísná. Díky tomu se po přejmenování nepřeruší automatické aktualizace.

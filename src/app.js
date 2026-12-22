@@ -54,7 +54,7 @@ import { createUcet } from './ucet.js';
 import { createNapojeni } from './napojeni.js';
 import { createBeziciAgenti, AGENTI as AGENTI_PROCESU, PROMENNE_DOMOVA, jeProcesovyId } from './bezici-agenti.js';
 import { createKonecProcesu } from './konec-procesu.js';
-import { planOdpovedi, lzeOdpovedet, beziVeSlozce } from './odpoved.js';
+import { planOdpovedi, lzeOdpovedet, beziVeSlozce, oknoKonverzace } from './odpoved.js';
 import { spustPrihlaseni, prostrediPro } from './prihlaseni.js';
 import { adresaObchodu, CHROME_WEB_STORE_URL } from '../public/js/obchod.js';
 import { createCloudSync, utrataPoMesicich } from './cloud-sync.js';
@@ -273,6 +273,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // `shellEnv` = CLAUDE_CONFIG_DIR a CODEX_HOME z přihlašovacího shellu, ve kterém poběží Terminál.
   const procesyProOtevreni = { seznam: null, shellEnv: {} };
   const moznostiOtevreni = (s) => ({ aplikace: config.openApps, bezi: config.processes ? beziVeSlozce(s, procesyProOtevreni.seznam) : null,
+    okno: config.processes ? oknoKonverzace(s, procesyProOtevreni.seznam) : null,
     profil: store.get(s.id)?.profil || null, shellEnv: procesyProOtevreni.shellEnv });
   store.decorate = (summary) => {
     summary.open = openTargets(summary, apps, moznostiOtevreni(summary));
@@ -283,7 +284,8 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   async function openSession(id, target) {
     const s = store.summary(id);
     if (!s) return { status: jeProcesovyId(id) ? 410 : 404, error: jeProcesovyId(id) ? ui('Detekovaný proces už v přehledu není. Pokud vytvořil přepis, najdeš ho mezi agenty.') : ui('Konverzace nenalezena.') };
-    if (s.proces) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
+    // Bez přepisu jde jen přepnout do okna, ve kterém proces běží.
+    if (s.proces && !(target === 'terminal' && planOpen(s, target, apps, moznostiOtevreni(s)))) return { status: 409, error: ui('Detekovaný proces nemá dostupný přepis ani konverzaci k otevření.') };
     if (config.openMode === 'off') return { status: 422, error: ui('Otevírání odsud tenhle systém neumí.') };
     // Otevřít aplikaci nebo Terminál umí jen macOS; složku a odkaz i Windows.
     if (!config.openApps && (target === 'terminal' || (target === 'app' && !['web', 'codex-cloud'].includes(s.connector)))) {
@@ -351,7 +353,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // (odpověď z aplikace, src/odpoved.js). null = výpis zatím nebyl nebo se nepodařil.
   let posledniProcesy = null;
   async function beziciAgenti(procesy) {
-    posledniProcesy = Array.isArray(procesy) ? procesy.map((p) => ({ runtime: p.runtime, cwd: p.cwd })) : null;
+    posledniProcesy = Array.isArray(procesy) ? procesy.map((p) => ({ pid: p.pid, runtime: p.runtime, cwd: p.cwd, aplikace: p.aplikace, tty: p.tty })) : null;
     procesyProOtevreni.seznam = posledniProcesy;
     let newClaudeProfile = false;
     for (const p of procesy || []) {

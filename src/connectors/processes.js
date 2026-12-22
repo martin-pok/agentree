@@ -1,4 +1,4 @@
-import { processList, detailyProcesu, radkyProcesu, etimeToSec, JE_WINDOWS, POCITAC } from '../platform.js';
+import { processList, detailyProcesu, aplikaceProcesu, radkyProcesu, etimeToSec, JE_WINDOWS, POCITAC } from '../platform.js';
 import { ui } from '../texty.js';
 
 // ── Jak se pozná program v příkazové řádce ───────────────────────────────────
@@ -253,7 +253,7 @@ export function vedeKonverzaci(args, runtime) {
 }
 
 /**
- * Procesy agentů v příkazové řádce, jeden záznam za jeden běh: { pid, runtime, uptimeSec }.
+ * Procesy agentů v příkazové řádce, jeden záznam za jeden běh: { pid, runtime, uptimeSec, aplikace? }.
  *
  * Jeden běh nástroje může být víc procesů se stejnými argumenty. npm balíček Codexu spouští pod
  * obalem v Node nativní program jako dceřiný proces (`bin/codex.js` → `vendor/<cíl>/bin/codex`),
@@ -266,7 +266,9 @@ export function vedeKonverzaci(args, runtime) {
 export function agentniProcesy(out) {
   const cli = Object.keys(BEZ_KONVERZACE);
   const kandidati = [];
-  for (const p of radkyPs(out)) {
+  const radky = radkyPs(out);
+  const vsechny = new Map(radky.map((p) => [p.pid, p]));
+  for (const p of radky) {
     const r = RUNTIMES.find((x) => x.test(p.args));
     // The desktop shell itself is the last-resort evidence when its thread DB
     // and rollout are unavailable. Its helper app-server/renderer processes
@@ -280,7 +282,10 @@ export function agentniProcesy(out) {
   const podlePid = new Map(kandidati.map((p) => [p.pid, p]));
   return kandidati
     .filter((p) => !(p.ppid && p.ppid !== p.pid && podlePid.get(p.ppid)?.runtime === p.runtime))
-    .map(({ ppid, ...p }) => p);
+    .map(({ ppid, ...p }) => {
+      const aplikace = aplikaceProcesu(p.pid, vsechny);
+      return aplikace ? { ...p, aplikace } : p;
+    });
 }
 
 // Výpis procesů sdílený konektory (tento a src/connectors/local-agents.js). Kdo se zeptá do pár
@@ -356,7 +361,7 @@ export function createProcessesConnector(ctx) {
         const z = znamy.get(klic(p));
         const n = d.get(p.pid) || {};
         // Start se drží z prvního průchodu: doba běhu má vteřinovou přesnost a dopočet by jinak kolísal.
-        znamy.set(klic(p), { cwd: n.cwd || '', env: { ...z?.env, ...n.env }, od: z ? z.od : p.od, pokusy: (z?.pokusy || 0) + 1 });
+        znamy.set(klic(p), { cwd: n.cwd || '', ...(n.tty || z?.tty ? { tty: n.tty || z.tty } : {}), env: { ...z?.env, ...n.env }, od: z ? z.od : p.od, pokusy: (z?.pokusy || 0) + 1 });
       }
     }
     const zive = new Set(seznam.map(klic));
