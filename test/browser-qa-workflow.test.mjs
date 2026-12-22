@@ -78,7 +78,7 @@ test('shared Playwright installer times out and retries dependency setup and bro
   }
   assert.match(dependencies, /^  repair_dpkg$/m);
   assert.match(installer, /sudo -n timeout -k 10s "\$remaining" env LC_ALL=C DEBIAN_FRONTEND=noninteractive dpkg --configure -a/);
-  assert.match(installer, /deadline=\$\(\(SECONDS \+ 120\)\)/);
+  assert.match(installer, /deadline=\$\(\(SECONDS \+ 360\)\)/);
   assert.match(dependencies, /http:\/\/archive\.ubuntu\.com\/ubuntu\//);
   assert.doesNotMatch(download, /install-deps|dpkg|sudo/);
 });
@@ -121,13 +121,13 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
   const actions = (run) => run.stdout.split('\n').filter((line) => !line.startsWith('::warning::')).join('\n');
   const released = simulate('released');
   assert.equal(released.status, 0, released.stderr);
-  assert.match(actions(released), /^deps\nsleep:5\nrepair-budget:115\ndeps\ndownload\n$/);
-  assert.match(released.stderr, /repair-budget:120/);
+  assert.match(actions(released), /^deps\nsleep:5\nrepair-budget:355\ndeps\ndownload\n$/);
+  assert.match(released.stderr, /repair-budget:360/);
 
   const held = simulate('held');
   assert.equal(held.status, 124);
-  assert.deepEqual(actions(held).trim().split('\n'), ['deps', ...Array(24).fill('sleep:5')]);
-  assert.match(held.stderr, /repair-budget:5[\s\S]*still locked after 120 seconds/);
+  assert.deepEqual(actions(held).trim().split('\n'), ['deps', ...Array(72).fill('sleep:5')]);
+  assert.match(held.stderr, /repair-budget:5[\s\S]*still locked after 360 seconds/);
 
   for (const [scenario, code] of [['broken', 2], ['timeout', 124]]) {
     const failed = simulate(scenario);

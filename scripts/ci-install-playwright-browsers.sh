@@ -16,8 +16,10 @@ done
 playwright=./node_modules/.bin/playwright
 test -x "$playwright"
 
+# The 5m timeout kills only the unprivileged Playwright process. Its root apt child keeps downloading
+# and holds the lock; with a slow mirror (222 MB, 22 Dec 2026) 120 seconds was not enough.
 repair_dpkg() {
-  local deadline=$((SECONDS + 120)) remaining status output
+  local deadline=$((SECONDS + 360)) remaining status output
   while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
     if output=$(sudo -n timeout -k 10s "$remaining" env LC_ALL=C DEBIAN_FRONTEND=noninteractive dpkg --configure -a 2>&1); then
@@ -37,7 +39,7 @@ repair_dpkg() {
     if (( remaining > 5 )); then remaining=5; fi
     sleep "$remaining"
   done
-  echo '::error::dpkg still locked after 120 seconds; stopping without modifying the lock.' >&2
+  echo '::error::dpkg still locked after 360 seconds; stopping without modifying the lock.' >&2
   return 124
 }
 
