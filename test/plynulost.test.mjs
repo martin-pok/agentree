@@ -194,3 +194,24 @@ test('nezměněný řádek seznamu agentů se při živé události nerozebírá
   const agenti = await zdroj('public/js/views/agents.js');
   assert.match(agenti, /\{ pred: hlava, seznam \}/, 'Agenti předávají řádky zvlášť');
 });
+
+// Pravidlo `li + li` nebo `rect + rect` má před znakem sourozence jen název značky. Prohlížeč ho proto
+// musí při každém přesunu prvku ověřit na všech sourozencích i v jejich obsahu: jediné takové pravidlo
+// přepočítalo celý seznam agentů při každé živé události (22. 12. 2026: 990 prvků místo 65, #401).
+test('CSS: před + a ~ stojí třída, id nebo atribut, ne jen název značky', async () => {
+  const nalezene = (css) => {
+    const out = [];
+    const cisty = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of cisty.matchAll(/([^{};]+)\{/g)) {
+      if (m[1].trim().startsWith('@')) continue;
+      const vyber = m[1].replace(/:nth-[a-z-]+\([^)]*\)/g, '');
+      for (const x of vyber.matchAll(/([^\s,>+~(]+)\s*[+~](?!=)\s*/g)) if (!/[.#[]/.test(x[1]) && !/[\])]$/.test(x[1])) out.push(m[1].trim());
+    }
+    return out;
+  };
+  assert.deepEqual(nalezene('.a li + li { } .b input:checked + span { } .c + .c { } input[type="radio"]:checked ~ i { } .d:nth-child(2n + 1) { }'), ['.a li + li', '.b input:checked + span'], 'kontrola sama pozná vadné pravidlo');
+  const slozka = new URL('../public/', import.meta.url);
+  for (const f of (await fs.readdir(slozka)).filter((x) => x.endsWith('.css'))) {
+    assert.deepEqual(nalezene(await fs.readFile(new URL(f, slozka), 'utf8')), [], f);
+  }
+});
