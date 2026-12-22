@@ -4,7 +4,7 @@
 
 **Všichni AI agenti na jednom místě, v reálném čase.** Agenteeq vidí, co právě dělá Claude Code, Codex, Cursor, Copilot i webové chaty (ChatGPT, Claude.ai, Gemini, Microsoft Copilot, Perplexity, Grok, Qwen). Ukáže živý přepis a průběh úlohy. Upozorní, když agent potřebuje tvé rozhodnutí, narazí na limit nebo když útrata přeroste rozpočet.
 
-> **0.47.10** — neveřejné vydání v přípravě: klik vede do okna, kde agent opravdu běží, druhá licence pokračuje pod svým účtem, pravdivý stav Codex Cloudu, Copilotu a Gemini CLI, filtr podle účtu, plynulejší seznam agentů.
+> **0.47.11** — neveřejné vydání v přípravě: plynulejší seznam agentů, lišta a rozšíření přiznají nezjištěný stav, stavy Qwen Code.
 >
 > **0.47.9** — [veřejné Preview z 20. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.9): aktualizace přežijí přejmenování projektu (balíček z původní i nové adresy, stejně přísné ověření). Stable Latest zůstává 0.47.8.
 >

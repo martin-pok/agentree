@@ -4,6 +4,22 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
+    version: '0.47.11', date: '2026-12-22', title: 'Plynulejší seznam, poctivější lišta',
+    items: [
+      'Seznam s mnoha agenty se při živých změnách zasekává o třetinu kratší dobu.',
+      'Když se nepodaří zjistit, co běží, lišta ani rozšíření už netvrdí, že nikdo nepracuje.',
+      'U Qwen Code poznáš přerušenou práci a chybu.',
+    ],
+    en: {
+      title: 'A smoother list, a more honest menu bar',
+      items: [
+        'With many agents, live changes now stall the list for about a third less time.',
+        'When it can’t check what is running, the menu bar and the extension no longer claim that nobody is working.',
+        'Interrupted and failed work is now recognised in Qwen Code.',
+      ],
+    },
+  },
+  {
     version: '0.47.10', date: '2026-12-22', title: 'Správné okno, správný účet',
     items: [
       'Klik u běžícího agenta tě přepne do okna, kde opravdu běží: Terminal, iTerm, Warp, VS Code a další. V Terminálu a iTermu rovnou do správného panelu.',

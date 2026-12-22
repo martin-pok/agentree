@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.11 – 2026-12-22 · Plynulejší seznam, poctivější lišta
+
+- **Živá změna nepřekresluje celý seznam:** pět pravidel vzhledu nutilo prohlížeč při každé události přepočítat celý seznam agentů. Teď počítá 65 prvků místo 990. Při 40 agentech je nejdelší záseknutí asi o třetinu kratší (165–189 ms místo 227–257 ms, měřeno v Chromiu se čtyřikrát zpomaleným procesorem).
+- **Lišta a rozšíření přiznají, co nevědí:** když se nepodaří zjistit běžící procesy nebo agenty v cloudu, neukážou jistou nulu ani „nikdo nepracuje“.
+- **Qwen Code:** přerušený a chybou ukončený tah se pozná podle záznamu, který si nástroj sám píše (Beta).
+
 ## 0.47.10 – 2026-12-22 · Správné okno, správný účet
 
 - **Klik u běžícího agenta vede tam, kde opravdu běží:** Agenteeq pozná Terminal, iTerm, Warp, Ghostty, VS Code, Cursor a další. V Terminálu a iTermu najde přesný panel (Beta). Dřív se vždy přepnul Terminal. Přepnout se dá i k agentovi, který ještě nemá přepis.
