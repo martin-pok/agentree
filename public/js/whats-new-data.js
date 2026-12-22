@@ -10,6 +10,8 @@ export const RELEASES = [
       'Máš-li víc licencí, konverzace vždy pokračuje pod tou, ze které je.',
       'Po přihlášení jiného účtu zůstanou starší konverzace u účtu, pod kterým běžely.',
       'U Codex Cloudu vidíš skutečný důvod, když nová verze Codexu seznam úloh nenabízí.',
+      'Agenti GitHub Copilotu z aktuálního VS Code jsou zase vidět. Copilot a Gemini CLI už mezi dvěma kroky nehlásí „Hotovo“.',
+      'Tatáž konverzace z cloudu, prohlížeče a počítače je v seznamu jednou. Agenty můžeš filtrovat podle účtu.',
       'Seznam agentů je při živých změnách plynulejší.',
     ],
     en: {
@@ -19,6 +21,8 @@ export const RELEASES = [
         'With more than one licence, a conversation always continues under the one it belongs to.',
         'After you sign in with another account, older conversations stay with the account they ran under.',
         'Codex Cloud shows the real reason when a newer Codex version does not offer the task list.',
+        'GitHub Copilot agents from current VS Code are visible again. Copilot and Gemini CLI no longer report “Done” between two steps.',
+        'The same conversation from the cloud, the browser and your computer appears once. You can filter agents by account.',
         'The agent list is smoother during live changes.',
       ],
     },

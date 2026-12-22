@@ -1675,8 +1675,9 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   // spárování téže instalace její starý token zneplatní.
   async function pairExtension({ code, origin, installationId } = {}) {
     const pair = datastore.data.extensionPairing;
-    if (!pair || pair.expiresAt <= Date.now() || typeof code !== 'string' || code.length !== pair.code.length) return null;
-    const equal = crypto.timingSafeEqual(Buffer.from(code), Buffer.from(pair.code));
+    if (!pair || pair.expiresAt <= Date.now() || typeof code !== 'string') return null;
+    // Hashe mají vždy stejnou délku; samotný text s diakritikou by porovnání shodil výjimkou.
+    const equal = crypto.timingSafeEqual(Buffer.from(hashToken(code), 'hex'), Buffer.from(hashToken(pair.code), 'hex'));
     if (!equal || typeof origin !== 'string' || !EXTENSION_ORIGIN.test(origin)) return null;
     datastore.data.extensionPairing = null;
     return vydejTokenRozsireni(origin, installationId);

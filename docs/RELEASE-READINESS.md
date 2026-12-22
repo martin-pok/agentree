@@ -6,7 +6,7 @@
 
 ## Zdroj pravdy
 
-- **v0.47.10: kandidát.** Správné okno běžícího agenta, licence konverzací, Codex Cloud, plynulost seznamu (#444). Vydat po CI a auditu příloh. Na skutečném Macu neověřeno: přepnutí na panel Terminálu a iTermu.
+- **v0.47.10: kandidát.** Správné okno běžícího agenta, licence konverzací, Codex Cloud, stavy Copilotu a Gemini CLI, jeden agent z více zdrojů, filtr podle účtu, plynulost seznamu (#444). Vydat po CI a auditu příloh. Na skutečném Macu neověřeno: přepnutí na panel Terminálu a iTermu; Copilot ve VS Code na skutečné konverzaci.
 - **v0.47.9: veřejné Preview od 20. 12. 2026.** Release build `50625836524`, audit příloh `50651810734` a publikace `50655231438` prošly. Updater, náhled stažení a instalační skript přijmou balíček z původní i budoucí adresy repozitáře (#437).
 - **v0.47.8: Stable (Latest) od 20. 12. 2026.** Release build `50619705638`, audit skutečných bajtů `50620223837` prošel, SHA256SUMS sedí na všech 7 souborů. Zveřejněno přes `publish.yml` jako Stable – výchozí kanál aplikace ji nabídne (dřívější Stable Latest byla v0.46.58 z 22. 10.). Pomocní agenti, úlohy Codexu na pozadí, srozumitelná aktivita, aktualizace Preview vybere nejnovější ověřený balíček (#426). Obsahuje 0.47.7. Fyzická instalace na Macu a Windows zatím nedoložena.
 - **v0.47.7: nevydáno (obsaženo v 0.47.8).** Roboti jako plná plastická tělesa v otočce (obličej na povrchu hlavy, ořez tvarem hlavy, ruce a uši vidět, plynulé stínování); vydat po CI a auditu příloh.

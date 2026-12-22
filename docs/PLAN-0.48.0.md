@@ -26,7 +26,7 @@
 - [ ] 40 agentů a změna každou vteřinu: žádná úloha hlavního vlákna nad 100 ms při 4× zpomaleném procesoru (22. 12. 2026: 227–257 ms).
 
 ### 5. Bezpečnost
-- [ ] Nový audit místního serveru, vzdáleného přístupu, aktualizací a párování rozšíření; každý nález má opravu a test.
+- [x] Audit místního serveru, vzdáleného přístupu, tunelů, aktualizací a párování rozšíření (22. 12. 2026, čtením kódu): žádná díra, jeden drobný nález s opravou a testem (párovací kód s diakritikou končil chybou 500 místo 401).
 
 ## Mimo 0.48.0
 Placená verze a právní podklady (#232, #229), notarizace, publikace v Chrome Web Store (#172). Čekají na rozhodnutí nebo přístupy vlastníka a vývoj aplikace neblokují.
