@@ -80,6 +80,7 @@ export default {
   "Potřebuje tě {0} agent": "{0} agent needs you",
   "Potřebují tě {0} agenti": "{0} agents need you",
   "Potřebuje tě {0} agentů": "{0} agents need you",
+  "Agenty v cloudu teď nevidím": "I can’t see cloud agents right now",
   "Nepodařilo se zjistit, co na počítači běží": "Couldn’t find out what is running on this computer",
   "Vše běží v pořádku": "Everything is running fine",
   "U {0} agenta chybí čerstvý stav": "No fresh status for {0} agent",

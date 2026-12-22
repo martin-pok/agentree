@@ -53,14 +53,17 @@ try {
     // Stejný výběr jako přehled: podřízený agent se nepočítá zvlášť, jeho stav nese rodič.
     const attention = selectAgents(sessions).filter((s) => ['needs_input', 'limited', 'failed'].includes(s.status)).length;
     const { pracuje: running, nejiste } = pocetProListu(sessions);
+    // Nezjištěné procesy nebo agenti v cloudu: lišta nesmí ukázat sebejistou nulu.
+    const { procesyNevim, cloudNevim } = app.coNevim();
+    const unknown = procesyNevim || cloudNevim;
     if (attention !== lastAttentionCount) {
       report({ type: 'badge', count: attention });
       lastAttentionCount = attention;
     }
     // Menu bar tracks active work, separately from Dock alerts.
-    if (`${running}/${nejiste}` !== lastRunningKey) {
-      report({ type: 'running-agents', count: running, uncertain: nejiste });
-      lastRunningKey = `${running}/${nejiste}`;
+    if (`${running}/${nejiste}/${unknown}` !== lastRunningKey) {
+      report({ type: 'running-agents', count: running, uncertain: nejiste, unknown });
+      lastRunningKey = `${running}/${nejiste}/${unknown}`;
     }
   };
   let badgeTimer;

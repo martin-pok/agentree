@@ -73,7 +73,7 @@ test('rozšíření: věta o stavu agentů se skládá z počtů v jazyce okna (
   const zacatek = popup.indexOf('function vetaZdravi(');
   assert.ok(zacatek >= 0, 'okno má vlastní skladbu věty');
   assert.doesNotMatch(popup, /zdravi\.veta/, 'okno neukazuje českou větu ze serveru');
-  const kod = popup.slice(zacatek, popup.indexOf('\n}\n', zacatek) + 2);
+  const kod = popup.slice(zacatek, popup.indexOf('\n}\n', zacatek) + 2) + popup.match(/^const vetaNevim = .*$/m)[0];
   const veta = (i18n, z) => vm.runInNewContext(`${kod}; vetaZdravi(z)`, { tr: i18n.tr, mnozne: i18n.mnozne, z });
   const cs = await nactiI18n('cs');
   const en = await nactiI18n('en');
@@ -87,6 +87,8 @@ test('rozšíření: věta o stavu agentů se skládá z počtů v jazyce okna (
   assert.equal(veta(en, z('problem', { limit: 1 })), '1 agent hit a limit');
   assert.equal(veta(cs, z('problem', { selhalo: 1, limit: 4 })), 'Problém má 5 agentů');
   assert.equal(veta(en, z('nevim')), 'Couldn’t find out what is running on this computer');
+  assert.equal(veta(cs, z('nevim', { cloudNevim: true })), 'Agenty v cloudu teď nevidím');
+  assert.equal(veta(cs, z('nevim', { cloudNevim: true, procesyNevim: true })), 'Nepodařilo se zjistit, co na počítači běží');
   assert.equal(veta(cs, z('ok', { pracuje: 2 })), 'Vše běží v pořádku');
   assert.equal(veta(en, z('ok')), 'All fine, nobody is working');
 });
