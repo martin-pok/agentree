@@ -154,3 +154,22 @@ test('Gemini: po nástroji pořád pracuje, zrušené není hotovo, chyba uprost
   assert.equal(stav(dotaz, odpoved, chyba), 'done', 'chyba po hotové odpovědi není selhání agenta');
   assert.equal(stav(dotaz, chyba, dotaz), 'working');
 });
+
+test('Qwen Code: výsledek tahu rozhodne o hotovo, zrušeno a selhalo; nové zadání ho překoná', () => {
+  const now = Date.now();
+  const stav = (...radky) => {
+    const s = createSession({ connector: 'qwen-code', localId: 'x', provider: 'qwen', app: 'Qwen Code' });
+    applyQwenJsonl(s, radky.map((r, i) => JSON.stringify({ uuid: String(i), timestamp: new Date(now - 60e3 + i * 1000).toISOString(), ...r })).join('\n'), now - 5000, now);
+    const r = deriveStatus(s, now);
+    return [r.done ? 'done' : r.status, r.reason];
+  };
+  const dotaz = { type: 'user', message: { parts: [{ text: 'Oprav test' }] } };
+  const nastroj = { type: 'assistant', message: { parts: [{ functionCall: { name: 'shell', args: {} } }] } };
+  const odpoved = { type: 'assistant', message: { parts: [{ text: 'Opraveno.' }] } };
+  const konec = (state, o = {}) => ({ type: 'system', subtype: 'turn_result', systemPayload: { promptId: 'p', state, endedAt: now - 10e3, ...o } });
+  assert.equal(stav(dotaz, nastroj)[0], 'working');
+  assert.equal(stav(dotaz, odpoved, konec('completed'))[0], 'done');
+  assert.equal(stav(dotaz, nastroj, konec('cancelled'))[0], 'waiting');
+  assert.deepEqual(stav(dotaz, nastroj, konec('error', { error: { message: 'Síť není dostupná' } })), ['failed', 'Síť není dostupná']);
+  assert.equal(stav(dotaz, konec('error', { error: { message: 'x' } }), dotaz)[0], 'working');
+});

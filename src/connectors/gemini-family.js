@@ -155,6 +155,7 @@ export function applyQwenJsonl(s, text, mtimeMs, now = Date.now()) {
   s.minutes = new Set();
   resetTranscript(s);
   let posledni = null;
+  let vysledek = null; // `turn_result` po poslední zprávě: jak tah skutečně skončil
   for (const line of String(text || '').split('\n')) {
     if (!line.trim()) continue;
     let r;
@@ -166,10 +167,12 @@ export function applyQwenJsonl(s, text, mtimeMs, now = Date.now()) {
     if (r.type === 'system') {
       const titulek = r.subtype === 'custom_title' ? r.systemPayload?.customTitle : null;
       if (typeof titulek === 'string' && titulek.trim()) s.title = clip(titulek.trim(), 400);
+      if (r.subtype === 'turn_result' && r.systemPayload && typeof r.systemPayload === 'object') vysledek = { ...r.systemPayload, at: toTs(r.systemPayload.endedAt) || ts };
       continue;
     }
     touch(s, ts);
     posledni = r;
+    vysledek = null;
     const parts = Array.isArray(r.message?.parts) ? r.message.parts : [];
     if (r.type === 'user') {
       const t = clipBlock(partsText(parts), 4000);
@@ -199,9 +202,11 @@ export function applyQwenJsonl(s, text, mtimeMs, now = Date.now()) {
   // právě volá nástroj – a soubor se změnil v posledních dvou minutách.
   const volaNastroj = posledni?.type === 'assistant' && (posledni.message?.parts || []).some((p) => p?.functionCall);
   s.staleMs = 2 * MIN;
-  s.running = Boolean(posledni) && (posledni.type === 'user' || posledni.type === 'tool_result' || volaNastroj) && now - mtimeMs < 2 * MIN;
+  s.running = Boolean(posledni) && (posledni.type === 'user' || posledni.type === 'tool_result' || volaNastroj) && !vysledek && now - mtimeMs < 2 * MIN;
   s.runningAt = mtimeMs;
   s.turnStartedAt = s.running ? toTs(posledni.timestamp) || mtimeMs : 0;
+  s.prerusenoAt = vysledek?.state === 'cancelled' ? vysledek.at : 0;
+  s.failure = vysledek?.state === 'error' ? { kind: 'chyba', text: clip(vysledek.error?.message || '', 300) || ui('Nástroj skončil chybou'), at: vysledek.at, source: 'transcript' } : null;
 }
 
 // `listFiles` hledá soubory v PŘESNĚ dané úrovni pod kořenem, ne „až do“ ní – proto výčet úrovní.
