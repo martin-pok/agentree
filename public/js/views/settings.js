@@ -7,7 +7,7 @@ import { AVATAR_COUNT, avatarSvg, hasAvatar, setAvatar } from '../avatars.js';
 import { glyph, ICON } from '../icons.js';
 import { fill, switchRow, stateBadge, toast, modal, confirmDialog, copy, sTipem } from '../ui.js';
 import { applyAppearance, applyLook, normalizeAppearance, normalizeLook, resolvedAppearance, THEMES, themeOf } from '../appearance.js';
-import { qrSvg, parovaciAdresa, cileParovani } from '../qr.js';
+import { qrSvg, parovaciAdresa, cilParovani } from '../qr.js';
 import { takeJump, vyvolejMisto } from '../jump.js';
 import { resetLayout } from '../layout-prefs.js';
 import { seznamNapojeni, spustNapojeni } from '../napojeni-ui.js';
@@ -16,7 +16,7 @@ import { JE_MAC, SYSTEM, zkratka } from '../system.js';
 import { skocNa } from '../plynule-posouvani.js';
 import { mujRadek, ignorovanyRadek, mojeZive } from '../detekce-ui.js';
 import { umiInstalovat, nainstalujAktualizaci } from '../aktualizace.js';
-import { nactiPush, zapniPush, vypniPush, zkusPush, zrusOdber } from '../push-ui.js';
+import { nactiPush, zkusPush, zrusOdber } from '../push-ui.js';
 
 // Tab na profilový obrázek schovaný pod přechodem sbalený výběr rozbalí – fokus nikdy nezmizí v ořezu.
 // Posluchač visí na mřížce, takže zmizí spolu s ní (žádný ResizeObserver: ten by po odchodu
@@ -50,7 +50,7 @@ function prepniAvatary(vyber, rozbalit) {
   };
 }
 
-const v = { avatarRozbaleno: false, folds: {}, el: null, tab: null, ukazSkupinu: null, pairCode: null, customTypes: null, customError: '', customDraft: null, pinTimer: 0, parovaniCil: '', ucetUrl: '', napojeni: null, napojeniNacita: false, napojeniChyba: '', nahled: '', push: null, pushChyba: '', pushNacita: false };
+const v = { avatarRozbaleno: false, folds: {}, el: null, tab: null, ukazSkupinu: null, pairCode: null, customTypes: null, customError: '', customDraft: null, pinTimer: 0, ucetUrl: '', napojeni: null, napojeniNacita: false, napojeniChyba: '', nahled: '', push: null, pushChyba: '', pushNacita: false };
 const STATE_LABEL = { connected: tr('Připojeno'), idle: tr('Bez nových dat'), missing: tr('Nenalezeno'), error: tr('Chyba'), unavailable: tr('Nedostupné') };
 const FEATURE_LABEL = { launchBackground: tr('Spouštění agentů na pozadí'), localChat: tr('Chat s lokálními modely v Ollamě'), projectsUnlimited: tr('Neomezený počet projektů'), projectExport: tr('Export projektů do CSV') };
 const DONE_OPTIONS = [[0, tr('každou')], [60, tr('delší než 1 minuta')], [120, tr('delší než 2 minuty')], [300, tr('delší než 5 minut')], [900, tr('delší než 15 minut')]];
@@ -108,77 +108,18 @@ const GROUPS = [
   ['set-vzhled', tr('Vzhled a jazyk'), ['appearance', 'language', 'profile']],
   ['set-pomocnik', tr('Pomocník'), ['assistant']],
   ['set-naklady', tr('Náklady za API'), ['cloud']],
-  ['set-telefon', tr('Telefon a vzdálený přístup'), ['phone', 'tailscale', 'remote']],
+  ['set-telefon', tr('Telefon'), ['phone']],
   ['set-aplikace', tr('Aplikace na {0}', tomtoPocitaci()), ['system', 'updates', 'share', 'privacy', 'help']],
 ];
 
 // Vlastní agenti: uživatel přidá jen adresu lokální služby. Server ji pustí dál až po kontrole,
 // že míří na tenhle Mac nebo do místní sítě – do karty se proto nic neověřuje „pro jistotu" znovu,
 // jen se poctivě zobrazí, co server vrátil.
-// Vzdálený přístup mimo domov. Agenteeq nikdy neotevírá cestu ven sám – jen zjistí, jestli má
-// uživatel nainstalovaný tunel, a poradí, který zvolit. Rozdíl mezi privátní sítí a veřejnou
-// adresou říkáme narovinu, protože to má jiný dopad na soukromí.
-function remoteCard() {
-  const t = state.tunnels || { at: 0, list: [], advice: null };
-  const rada = t.advice;
-  const bezi = t.list.find((x) => x.running);
-  return `
-    ${head(ICON.cloud, tr('Mimo domov'), '', '', tr('Z mobilních dat a cizí Wi-Fi se k Agenteeq dostaneš přes tunel.'))}
-    ${bezi ? `<div class="code-line"><code>${esc(bezi.remoteUrl || bezi.url)}</code><button class="btn btn--sm btn--on-dark" type="button" data-copy="${esc(bezi.remoteUrl || bezi.url)}" data-copy-message="${tr('Adresa zkopírována')}">${ICON.copy}${tr('Kopírovat')}</button></div>
-      <p class="set-note">${esc(bezi.name)} ${tr('běží.')} ${esc(bezi.security)}</p>` : ''}
-    ${t.list.length ? `<ul class="privacy-list">${t.list.map((x) => `<li>
-      <div class="custom-agent-head"><b>${esc(x.name)}</b>${x.running ? `<span class="badge badge--ok">${tr('běží')}</span>` : x.installed ? `<span class="badge">${tr('nainstalováno')}</span>` : x.installed === null ? `<span class="badge">${tr('nezjištěno')}</span>` : `<span class="badge badge--beta">${tr('není')}</span>`}${x.kind === 'verejny-tunel' ? `<span class="badge badge--beta">${tr('veřejná adresa')}</span>` : `<span class="badge">${tr('privátní síť')}</span>`}</div>
-      <span>${esc(x.description)}</span>
-      <span class="muted small">${esc(x.security)}</span>
-      ${x.hint ? `<span class="muted small">${esc(x.hint)}</span>` : ''}
-    </li>`).join('')}</ul>` : ''}
-    ${rada && rada.doporuceni !== 'zadny' && rada.doporuceni !== 'nevim' ? `<p class="set-note"><b>${tr('Doporučení:')}</b> ${esc(rada.text)}</p>` : rada ? `<p class="set-note">${esc(rada.text)}</p>` : ''}
-    ${rada?.kroky?.length ? `<ol class="steps steps--compact">${rada.kroky.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>` : ''}
-    <div class="set-actions"><button class="btn btn--sm" type="button" data-action="remote-detect">${ICON.refresh}${tr('Zjistit znovu')}</button>${t.list.length ? '' : `<span class="badge">${tr('nezjištěno')}</span>`}</div>
-    <p class="set-note">${tr('Uložení na plochu telefonu potřebuje HTTPS. Veřejný tunel ho má sám, u Tailscale ho zapneš příkazem <code>tailscale serve</code>.')}</p>`;
-}
-
-// Tailscale: privátní síť jen mezi vlastními zařízeními. Adresa zůstává interní součástí QR;
-// bez spárovaného telefonu se z tailnetu nepřečte nic.
-export function tailscaleCard() {
-  const t = (state.lan || {}).tailscale || { enabled: false, available: false, addresses: [], name: '', url: '', error: '' };
-  const detekce = (state.tunnels?.list || []).find((x) => x.id === 'tailscale') || null;
-  const serve = detekce?.serve || null;
-  // Přepínač se nabízí, teprve když Tailscale opravdu běží. Adresa z rozsahu 100.64.0.0/10
-  // sama nestačí – je to rozsah pro CGNAT a od některých operátorů ji Mac dostane i bez Tailscale.
-  const bezi = Boolean(detekce?.running);
-  const pripraveno = bezi && t.available;
-  const popis = pripraveno
-    ? tr('Tailscale je připravený pro spárování telefonu přes QR kód.')
-    : bezi
-      ? tr('Tailscale běží, ale {0} zatím nemá adresu v tailnetu.', tentoPocitac())
-      : detekce?.installed === null
-        ? tr('Stav Tailscale se nepodařilo zjistit.')
-        : detekce?.installed
-        ? tr('Tailscale je nainstalovaný, ale nejsi přihlášený.')
-        : tr('Tailscale na {0} není.', tomtoPocitaci());
-  return `
-    ${head(ICON.shield, tr('Přístup přes Tailscale'), '', '', tr('Privátní síť jen mezi tvými zařízeními. Telefon se k {0} dostane z mobilních dat i z cizí Wi-Fi bez veřejné adresy.', tomutoPocitaci()))}
-    ${switchRow({ key: 'tailscaleAccess', label: tr('Přístup ze sítě Tailscale'), desc: esc(popis), checked: t.enabled, disabled: !pripraveno })}
-    ${t.error ? `<p class="form-error form-error--inline">${esc(t.error)}</p>` : ''}
-    ${t.enabled && t.url ? `<p class="set-note">${tr('Otevři v Nastavení „Otevřít na telefonu“ a naskenuj QR kód telefonem přihlášeným do stejné sítě Tailscale.')}</p>` : ''}
-    ${serve && !serve.unknown ? `<p class="set-note">${serve.running
-      ? tr('HTTPS přes „tailscale serve“ běží. Aplikaci si můžeš uložit na plochu telefonu.')
-      : tr('Pro uložení na plochu telefonu zapni HTTPS příkazem <code>tailscale serve</code>.')}</p>` : ''}
-    ${!pripraveno ? `<ol class="steps steps--compact">
-      <li>${tr('Nainstaluj Tailscale z tailscale.com nebo z App Storu.')}</li>
-      <li>${tr('Přihlas se na {0} (', tomtoPocitaci())}<code>tailscale up</code>${tr(') i v appce na telefonu – stejným účtem.')}</li>
-      <li>${tr('Vrať se sem, zapni přepínač a spáruj telefon přes QR kód.')}</li>
-    </ol>` : ''}`;
-}
-
 // Adresa a jednorázový kód jsou pouze uvnitř QR. Ruční adresu ani kód v rozhraní nenabízíme.
 function parovaciKod(cil, pin, cas) {
   const adresa = parovaciAdresa(cil.url, pin.code);
   const kod = adresa ? qrSvg(adresa, { popis: tr('QR kód pro spárování telefonu') }) : null;
-  const sit = cil.id === 'tailscale'
-    ? tr('Telefon musí mít zapnutý Tailscale se stejným účtem.')
-    : tr('Telefon musí být ve stejné Wi‑Fi jako {0}.', tentoPocitac());
+  const sit = tr('Telefon musí být ve stejné Wi‑Fi jako {0}.', tentoPocitac());
   return `<div class="pair-invite">
     ${kod ? `<div class="pair-qr" tabindex="-1">${kod}</div>` : ''}
     <div class="pair-invite-text">
@@ -195,23 +136,19 @@ function hlidejVyprseni(pin) {
 }
 
 // Otevřít na telefonu: přepínač, jednorázový kód a seznam spárovaných zařízení.
-// Kód i seznam se ukazují jen tady na Macu – z telefonu je server nevydá. Párovat jde po kterékoli
-// zapnuté cestě (domácí síť i Tailscale); kód je jeden, liší se jen adresa v QR.
+// Kód i seznam se ukazují jen tady na Macu – z telefonu je server nevydá.
 export function phoneCard() {
-  const l = state.lan || { enabled: false, addresses: [], devices: [], tailscale: {} };
-  const zapnuto = Boolean(l.enabled || l.tailscale?.enabled);
+  const l = state.lan || { enabled: false, addresses: [], devices: [] };
+  const zapnuto = Boolean(l.enabled);
   // Platný je jen kód, který server pořád drží: po spárování ho telefon spotřebuje (událost `lan`).
   const pin = l.pin && l.pin.expiresAt > Date.now() ? l.pin : null;
   hlidejVyprseni(pin);
-  const cile = cileParovani(l);
-  const cil = cile.find((c) => c.id === v.parovaniCil) || cile[0] || null;
+  const cil = cilParovani(l);
   const cas = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-  const nazevCile = { lan: tr('Domácí síť'), tailscale: 'Tailscale' };
   const parovani = !zapnuto ? '' : !cil
     ? `<p class="set-note set-note--warn">${tr('Telefon se k {0} teď nemá jak připojit. Přístup je zapnutý, ale síť není připravená; zkontroluj hlášku výš.', tomutoPocitaci())}</p>`
     : `<div class="set-actions">
         <button class="btn btn--sm btn--primary" type="button" data-action="lan-pin">${ICON.key}${pin ? tr('Nový QR kód') : tr('Spárovat telefon')}</button>
-        ${cile.length > 1 ? `<div class="seg" role="group" aria-label="${tr('Kudy se telefon připojí')}">${cile.map((c) => `<button type="button" data-pair-target="${c.id}" aria-pressed="${c.id === cil.id}">${nazevCile[c.id]}</button>`).join('')}</div>` : ''}
       </div>
       ${pin ? parovaciKod(cil, pin, cas) : ''}`;
   return `
@@ -258,7 +195,7 @@ function privacyCard() {
   const keysOn = (state.connectors || []).filter((c) => c.id === 'cloud-billing' && c.state !== 'missing').length > 0;
   // Co skutečně odchází ven – podle toho, co je zapnuté. Vždy jen kurzy a kontrola verzí, bez dat o tobě.
   const prihlasen = ['prihlaseno', 'nedostupne', 'overuji'].includes(state.ucet?.stav);
-  const telefon = Boolean(state.lan?.enabled || state.lan?.tailscale?.enabled);
+  const telefon = Boolean(state.lan?.enabled);
   const vence = [
     tr('Denní kurzy ČNB pro převod měn a kontrola nových verzí na GitHubu – bez jakýchkoli údajů o tobě.'),
     keysOn ? tr('Náklady za API: dotaz jde tvým klíčem přímo k výrobci.') : tr('Náklady za API, jen když přidáš klíč.'),
@@ -472,13 +409,6 @@ function mount(el) {
     if (motiv) { await vyberMotiv(motiv.dataset.themePick); return; }
     const lang = e.target.closest('button[data-lang]');
     if (lang) { await setLanguage(lang.dataset.lang); return; }
-    const cilParovani = e.target.closest('button[data-pair-target]');
-    if (cilParovani) {
-      v.parovaniCil = cilParovani.dataset.pairTarget;
-      update();
-      v.el?.querySelector(`[data-pair-target="${v.parovaniCil}"]`)?.focus();
-      return;
-    }
     const updateChannel = e.target.closest('button[data-update-channel]');
     if (updateChannel) {
       const channel = updateChannel.dataset.updateChannel;
@@ -500,7 +430,6 @@ function mount(el) {
       return;
     }
     const sw = e.target.closest('[data-setting]');
-    if (sw?.dataset.setting === 'push-telefon') return prepniTelefon(sw);
     if (sw) return toggleSetting(sw);
     const kl = e.target.closest('[data-klicenka-claude]');
     if (kl) {
@@ -690,10 +619,6 @@ function mount(el) {
           toast(r.cleared ? tr('Smazáno {0} upozornění', r.cleared) : tr('Nebylo co mazat'), r.cleared ? {} : { tone: 'info' });
           update();
         }
-      } else if (a.dataset.action === 'remote-detect') {
-        state.tunnels = (await api.detectRemote()).tunnels;
-        { const nalezen = state.tunnels.list.some((x) => x.installed); const nevim = !nalezen && state.tunnels.list.some((x) => x.installed === null); toast(nalezen ? tr('Zjištěno') : nevim ? tr('Stav nástrojů se nepodařilo zjistit') : tr('Žádný nástroj pro vzdálený přístup není nainstalovaný'), nalezen ? {} : { tone: 'info' }); }
-        update();
       } else if (a.dataset.action === 'lan-pin') {
         const { pin } = await api.lanPin();
         state.lan = { ...state.lan, pin };
@@ -848,15 +773,10 @@ async function toggleSetting(sw) {
     update();
     return;
   }
-  if (key === 'lanAccess' || key === 'tailscaleAccess') {
-    const tailscale = key === 'tailscaleAccess';
+  if (key === 'lanAccess') {
     try {
-      state.lan = (await (tailscale ? api.setTailscaleAccess(next) : api.setLanAccess(next))).lan;
-        const zap = tailscale ? tr('Přístup přes Tailscale je zapnutý. Spáruj telefon přes QR kód.') : tr('Přístup z telefonu je zapnutý. Spáruj telefon přes QR kód.');
-      const vyp = state.lan?.enabled || state.lan?.tailscale?.enabled
-        ? tr('Vypnuto. Druhá cesta i spárované telefony zůstávají.')
-        : tr('Vypnuto, zařízení odpárována.');
-      toast(next ? zap : vyp);
+      state.lan = (await api.setLanAccess(next)).lan;
+      toast(next ? tr('Přístup z telefonu je zapnutý. Spáruj telefon přes QR kód.') : tr('Vypnuto, zařízení odpárována.'));
       update();
     } catch (err) {
       sw.setAttribute('aria-checked', String(!next));
@@ -1073,8 +993,7 @@ function nactiNapojeni() {
     .finally(() => { v.napojeniNacita = false; update(); });
 }
 
-// Upozornění na telefon (public/js/push-ui.js). Na telefonu přepínač pro tenhle telefon, na Macu
-// seznam telefonů, které je mají zapnuté.
+// Upozornění na telefon (public/js/push-ui.js): seznam telefonů, které je mají zapnuté.
 function nactiTelefon() {
   if (v.pushNacita) return;
   v.pushNacita = true;
@@ -1086,50 +1005,18 @@ function nactiTelefon() {
     .finally(() => { v.pushNacita = false; const sekce = v.el?.querySelector('[data-push-sekce]'); if (sekce) { sekce.innerHTML = pushSekce(); } update(); });
 }
 
-const PUSH_DUVOD = {
-  https: () => tr('Upozornění na telefon potřebují HTTPS. Otevři Agenteeq přes adresu z „tailscale serve“ nebo přes tunel, ne přes http.'),
-  plocha: () => tr('V iPhonu chodí upozornění jen do aplikace uložené na plochu: v Safari Sdílet → Přidat na plochu, pak otevři Agenteeq z plochy (iOS 16.4 a novější).'),
-  prohlizec: () => tr('Tenhle prohlížeč upozornění z webu neumí. Zkus Safari v iPhonu (z plochy) nebo Chrome v Androidu.'),
-};
-
-async function prepniTelefon(sw) {
-  const zapnout = sw.getAttribute('aria-checked') !== 'true';
-  sw.disabled = true;
-  try {
-    if (zapnout) {
-      await zapniPush(v.push.publicKey);
-      toast(tr('Upozornění na tento telefon jsou zapnutá'));
-    } else {
-      await vypniPush();
-      toast(tr('Upozornění na tento telefon jsou vypnutá'));
-    }
-  } catch (err) {
-    toast(err.kod === 'denied' ? tr('Telefon oznámení nepovolil. Povol je v nastavení telefonu a zkus to znovu.') : `${tr('Upozornění se nepodařilo zapnout:')} ${err.message}`, { tone: 'err', timeout: 8000 });
-  } finally {
-    sw.disabled = false;
-    nactiTelefon();
-  }
-}
-
+// Zapnout nový odběr jde jen přes HTTPS a to přístup z domácí sítě nemá. Sekce se proto ukáže jen
+// tomu, kdo odběr z dřívějška má, aby ho mohl vyzkoušet a vypnout.
 function pushSekce() {
   const p = v.push;
-  const nadpis = `<div class="push-head"><h4 class="push-head-title">${tr('Na telefon')}<span class="badge badge--beta" title="${tr('Zatím ověřeno jen podle specifikace, ne na skutečném telefonu.')}">${tr('Beta')}</span></h4><p class="set-desc">${tr('Stejná upozornění jako na {0}, i se zavřenou aplikací v telefonu.', tomtoPocitaci())}</p></div>`;
-  if (!p) return `${nadpis}<p class="set-note${v.pushChyba ? ' set-note--warn' : ''}">${v.pushChyba ? esc(v.pushChyba) : tr('Zjišťuji stav upozornění na telefon…')}</p>`;
-  if (p.podpora.duvod === 'mac') {
-    const radky = p.odbery.map((o) => `<li><b>${esc(o.nazev || tr('Telefon'))}</b><span>${o.chyba ? `${tr('poslední doručení selhalo ({0})', esc(o.chyba))} · ` : o.naposledyOk ? `${tr('naposledy doručeno')} <span data-ago="${o.naposledyOk}">${rel(o.naposledyOk)}</span> · ` : `${tr('zapnuto {0}', dateLong(o.vytvoreno))} · `}<button class="link-inline" type="button" data-action="push-zrusit" data-id="${esc(o.id)}">${tr('Vypnout')}</button></span></li>`).join('');
-    return `${nadpis}
-      ${radky ? `<ul class="privacy-list">${radky}</ul>
-        <div class="set-actions"><button class="btn btn--sm" type="button" data-action="push-test">${tr('Poslat zkušební na telefon')}</button></div>`
-        : `<div class="push-empty"><span>${tr('Zatím žádný telefon. Spáruj ho a zapni přepínač přímo v telefonu.')}</span><a class="btn btn--sm" href="#/nastaveni" data-karta="phone">${tr('Spárovat telefon')}</a></div>`}
-      <p class="set-desc push-privacy">${tr('Doručí je push služba Applu nebo Googlu, zpráva je šifrovaná. Když je {0} vypnutý, nepřijde nic.', tentoPocitac())}</p>`;
-  }
-  if (!p.podpora.ok) return `${nadpis}<p class="set-note">${PUSH_DUVOD[p.podpora.duvod]()}</p>`;
-  const zapnuto = Boolean(p.tady);
-  const blokovano = p.povoleni === 'denied';
-  return `${nadpis}
-    ${switchRow({ key: 'push-telefon', label: tr('Upozornění na tento telefon'), desc: blokovano ? tr('Oznámení jsou pro Agenteeq v telefonu zakázaná. Povol je v nastavení telefonu a zkus to znovu.') : zapnuto ? tr('Zapnuto. Upozornění přijdou, i když je aplikace zavřená.') : tr('Telefon se zeptá, jestli smí Agenteeq posílat oznámení.'), checked: zapnuto, disabled: blokovano && !zapnuto })}
-    ${zapnuto ? `<div class="set-actions"><button class="btn btn--sm" type="button" data-action="push-test">${tr('Poslat zkušební')}</button></div>` : ''}
-    <p class="set-note">${tr('Posílá je {0}, dokud běží. Zprávu doručí push služba výrobce telefonu a je šifrovaná, takže ji služba nepřečte.', tentoPocitac())}</p>`;
+  if (v.pushChyba) return `<p class="set-note set-note--warn">${esc(v.pushChyba)}</p><div class="set-divider"></div>`;
+  if (!p?.naHostiteli || !p.odbery.length) return '';
+  const radky = p.odbery.map((o) => `<li><b>${esc(o.nazev || tr('Telefon'))}</b><span>${o.chyba ? `${tr('poslední doručení selhalo ({0})', esc(o.chyba))} · ` : o.naposledyOk ? `${tr('naposledy doručeno')} <span data-ago="${o.naposledyOk}">${rel(o.naposledyOk)}</span> · ` : `${tr('zapnuto {0}', dateLong(o.vytvoreno))} · `}<button class="link-inline" type="button" data-action="push-zrusit" data-id="${esc(o.id)}">${tr('Vypnout')}</button></span></li>`).join('');
+  return `<div class="push-head"><h4 class="push-head-title">${tr('Na telefon')}<span class="badge badge--beta" title="${tr('Zatím ověřeno jen podle specifikace, ne na skutečném telefonu.')}">${tr('Beta')}</span></h4><p class="set-desc">${tr('Stejná upozornění jako na {0}, i se zavřenou aplikací v telefonu.', tomtoPocitaci())}</p></div>
+    <ul class="privacy-list">${radky}</ul>
+    <div class="set-actions"><button class="btn btn--sm" type="button" data-action="push-test">${tr('Poslat zkušební na telefon')}</button></div>
+    <p class="set-desc push-privacy">${tr('Doručí je push služba Applu nebo Googlu, zpráva je šifrovaná. Když je {0} vypnutý, nepřijde nic.', tentoPocitac())}</p>
+    <div class="set-divider"></div>`;
 }
 
 // Než se seznam napojení načte (ptá se nástrojů dodavatelů, trvá i sekundu), stojí na jeho místě kostra
@@ -1310,8 +1197,6 @@ function update(topics) {
 
   /* Vlastní agenti */
   fill(el, 'phone', phoneCard());
-  fill(el, 'tailscale', tailscaleCard());
-  fill(el, 'remote', remoteCard());
   fill(el, 'custom', customAgentsCard());
 
   /* Upozornění */
@@ -1322,7 +1207,6 @@ function update(topics) {
     ${i.desktop ? '' : switchRow({ key: 'browser', label: tr('Oznámení v prohlížeči'), tip: tr('Když máš Agenteeq otevřené na pozadí.'), checked: n.browser })}
     <div class="set-divider"></div>
     <div data-push-sekce>${pushSekce()}</div>
-    <div class="set-divider"></div>
     ${switchRow({ key: 'needsInput', label: tr('Agent potřebuje tvé rozhodnutí'), tip: tr('Povolení akce, otázka, schválení plánu nebo selhané spuštění.'), checked: n.needsInput })}
     ${switchRow({ key: 'rozhodnuti', label: tr('Rozhodovat v Agenteeq'), tip: tr('Když Claude Code žádá o povolení a okno Agenteeq je otevřené, rozhodneš tady. Bez rozhodnutí se za 45 s zeptá v terminálu. Beta.'), checked: n.rozhodnuti !== false })}
     ${switchRow({ key: 'limits', label: tr('Docházející limit předplatného'), tip: tr('Při 80 %, 95 % a vyčerpání.'), checked: n.limits })}

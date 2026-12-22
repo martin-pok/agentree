@@ -5,24 +5,19 @@
 | Co | Stav |
 |---|---|
 | Stable (Latest) | v0.47.8, 20. 12. 2026 |
-| Preview | v0.47.10, 22. 12. 2026 |
-| Chystá se | v0.47.11 Preview: plynulejší seznam, poctivější lišta |
+| Preview | v0.47.11, 22. 12. 2026 |
+| Chystá se | v0.47.12 Preview: bez Tailscale |
 | Další cíl | [0.48.0 – plán s kritérii přijetí](PLAN-0.48.0.md) |
 | Chrome Web Store | veřejná 0.46.55, odloženo do chvíle, kdy vlastník založí přístupy (#172) |
 
 Priorita je desktopová aplikace (macOS, Windows), potom rozšíření. Web se mění jen kvůli pravdivosti. Níže datované zápisy jsou historie.
 
-## Přístup z telefonu: ODLOŽENO vlastníkem (22. 12. 2026)
+## Přístup z telefonu: jen domácí síť (rozhodnutí vlastníka 22. 12. 2026)
 
-**Rozhodnutí vlastníka:** rozšíření účtu Agenteeq zatím nestavět, jen dál vydávat nové verze. Přihlášení zůstává výhradně přes Google. Bez nového pokynu neměnit účet, rozsah dat v cloudu ani Tailscale. Níže je jen podklad.
-
-Otázka vlastníka: potřebujeme Tailscale, když budeme mít Apple Developer ID a můžeme udělat mobilní aplikaci?
-
-- **Mobilní aplikace Tailscale sama nenahradí.** Data jsou na počítači. Telefon mimo domov k nim potřebuje buď privátní síť (Tailscale), nebo server mezi nimi. App Store řeší jen distribuci.
-- **Základ náhrady existuje:** účet Agenteeq na webu (`/app?ucet`) ukazuje počty agentů podle stavu z libovolné sítě a bez Tailscale. Chybí název agenta, důvod čekání a upozornění.
-- **Doporučení:** nativní aplikaci teď nestavět. Rozšířit účet o šifrovaný stav agentů: klíč vznikne na počítači a telefon ho dostane z QR, server uloží jen nečitelná data. Potom upozornění. Přepisy, kód a cesty dál zůstávají jen na počítači.
-- **Než se to spustí:** změnit pravidlo „do cloudu jen čísla“ (`docs/ACCOUNTS.md`), doplnit zásady soukromí a uzavřít právní body #232.
-- **Tailscale:** zůstává beze změny, dokud náhrada nefunguje. Skrýt nebo odstranit ho jde jen se souhlasem vlastníka.
+- **Tailscale a rady k tunelům jsou z aplikace odstraněné** (0.47.12). Agenteeq cílí na práci u počítače, ne na cestách. Nevracet bez nového pokynu; hlídá `test/pristup-pres-proxy.test.mjs`.
+- **Zůstává telefon ve stejné Wi-Fi** přes QR kód.
+- **Upozornění na telefon (Web Push)** vyžadují HTTPS, takže je teď nejde zapnout a rozhraní je nenabízí. Server (`src/push.js`, `src/webpush.js`) zůstává.
+- **Rozšíření účtu Agenteeq nestavět**, přihlášení zůstává výhradně přes Google. Bez nového pokynu neměnit účet ani rozsah dat v cloudu. Nativní mobilní aplikaci teď nestavět.
 
 ## Fronta z auditu 30. 10. 2026 (historie)
 
@@ -90,9 +85,11 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 **Historický zablokovaný Draft v0.46.11 (nikoli nejnovější kandidát).** Anotovaný tag `v0.46.11` na `1e72a0057637ad249e70388444346a80526e7083`; přesné [CI 8/8](https://github.com/martin-pok/agentree/actions/runs/38430918556); úspěšný [release build + nezávislý byte audit](https://github.com/martin-pok/agentree/actions/runs/38432569881): soukromý Draft ID `411899483` s 8 přílohami, SHA-256 skutečně stažených bajtů **8/8 vůči GitHub API a 7/7 vůči manifestu** (report ID `11831787377`). [PR #216](https://github.com/martin-pok/agentree/pull/216) opravila ruční publishing REST workflow a byla sloučena v `af3c1fa`, [8/8 main CI](https://github.com/martin-pok/agentree/actions/runs/38440054592). **Dílčí fyzické Mac UAT 13. 10. proběhlo:** instalace z ověřeného DMG, start/restart, stávající účet, upozornění a projekty obstály; přesný rozsah a Gatekeeper `rejected` jsou v [RELEASE-READINESS.md](RELEASE-READINESS.md). Čistý Finder/Gatekeeper onboarding, nové Google OAuth, Chrome/Windows a úplné UAT jsou stále otevřené. PWA/Apple PNG v tomto neměnném Draftu mají staré proporce a fialovou anténu; [oprava #231](https://github.com/martin-pok/agentree/pull/231) vyžaduje nový binární kandidát. `v0.46.11` nezveřejňovat. Veřejné Preview je od 14. 10. `v0.46.12` (viz níže; předtím `v0.46.6`), Stable Latest `v0.46.0`, veřejný Chrome Store `0.31.4`.
 
-## Právě teď — 0.47.11 Preview, potom 0.48.0
+## Právě teď — 0.47.12 Preview, potom 0.48.0
 
-**Kandidát v0.47.11 Preview:** živá změna nepřepočítává celý seznam (#401); lišta a rozšíření přiznají nezjištěný stav; stavy Qwen Code.
+**Kandidát v0.47.12 Preview:** odstraněný Tailscale a rady k tunelům.
+
+**v0.47.11 Preview (zveřejněno 22. 12. 2026, build 51129798486 s auditem příloh):** živá změna nepřepočítává celý seznam (#401); lišta a rozšíření přiznají nezjištěný stav; stavy Qwen Code.
 
 **v0.47.10 Preview (zveřejněno 22. 12. 2026, build 51073862498 s auditem příloh):** klik do okna, kde agent opravdu běží; druhá licence pokračuje ve svém profilu; přepnutí účtu nemíchá historii; pravdivý stav Codex Cloudu; plynulejší seznam (#444, #401).
 

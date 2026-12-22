@@ -4,6 +4,20 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
+    version: '0.47.12', date: '2026-12-22', title: 'Jednodušší Nastavení, bez Tailscale',
+    items: [
+      'Z Nastavení zmizel Tailscale i rady k tunelům. Agenteeq je pro práci u počítače.',
+      'Telefon ve stejné Wi-Fi spáruješ QR kódem jako dřív.',
+    ],
+    en: {
+      title: 'Simpler Settings, no Tailscale',
+      items: [
+        'Tailscale and the tunnel tips are gone from Settings. Agenteeq is made for work at your computer.',
+        'You can still pair a phone on the same Wi-Fi with a QR code.',
+      ],
+    },
+  },
+  {
     version: '0.47.11', date: '2026-12-22', title: 'Plynulejší seznam, poctivější lišta',
     items: [
       'Seznam s mnoha agenty se při živých změnách zasekává o třetinu kratší dobu.',

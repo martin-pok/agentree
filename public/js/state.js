@@ -1,12 +1,11 @@
 import { selectAgents, taskKey } from './agent-selection.js';
 // Klientský stav: plní se snapshotem z /api/state a udržuje živě přes SSE události.
 
-// Přístup z telefonu má dvě nezávislé cesty (domácí síť a Tailscale). Starší server nebo odpověď
-// bez tohoto bloku nesmí shodit Nastavení, takže výchozí tvar vzniká vždycky znovu a čerstvý.
 // Detekce agentů (src/detekce.js); starší server ji neposílá vůbec.
 const prazdnaDetekce = () => ({ nove: [], moje: [], ignorovane: [], videne: [] });
-const slozLan = (l) => (l ? { ...prazdnyLan(), ...l, tailscale: { ...prazdnyLan().tailscale, ...(l.tailscale || {}) } } : prazdnyLan());
-const prazdnyLan = () => ({ enabled: false, listening: false, addresses: [], devices: [], pin: null, tailscale: { enabled: false, available: false, listening: false, addresses: [], name: '', url: '', error: '' } });
+// Odpověď bez stavu přístupu z telefonu nesmí shodit Nastavení – výchozí tvar vzniká vždy čerstvý.
+const slozLan = (l) => ({ ...prazdnyLan(), ...(l || {}) });
+const prazdnyLan = () => ({ enabled: false, listening: false, addresses: [], devices: [], pin: null });
 
 export const state = {
   loaded: false,
@@ -22,7 +21,6 @@ export const state = {
   detekce: prazdnaDetekce(),
   rozhodnuti: [],
   lan: prazdnyLan(),
-  tunnels: { at: 0, list: [], advice: null },
   limits: [],
   credits: [],
   connectors: [],
@@ -94,7 +92,6 @@ export function applySnapshot(s) {
     detekce: s.detekce || prazdnaDetekce(),
     rozhodnuti: Array.isArray(s.rozhodnuti) ? s.rozhodnuti : [],
     lan: slozLan(s.lan),
-    tunnels: s.tunnels || { at: 0, list: [], advice: null },
     limits: s.limits,
     credits: s.credits,
     connectors: s.connectors,

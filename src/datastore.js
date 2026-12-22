@@ -40,7 +40,6 @@ export const DEFAULT_SETTINGS = {
   disabledConnectors: [],
   lanAccess: false, // přístup z telefonu v domácí síti; výchozí stav je vypnuto
   layout: {}, // uživatelské pořadí karet: { agentSide: ['project', 'details', …], … }
-  tailscaleAccess: false, // přístup z vlastní privátní sítě Tailscale; výchozí stav je vypnuto
 };
 
 const ALERTS_MAX = 300;
@@ -167,7 +166,8 @@ export function normalizeData(raw) {
 
 function normalizeDataInner(raw) {
   const d = raw && typeof raw === 'object' ? raw : {};
-  const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  // tailscaleAccess: přístup přes Tailscale skončil ve 0.47.12, starý přepínač se z dat zahodí.
+  const { tailscaleAccess: _zrusene, ...s } = d.settings && typeof d.settings === 'object' ? d.settings : {};
   const sp = d.spend && typeof d.spend === 'object' ? d.spend : {};
   return {
     version: 1,
@@ -199,7 +199,6 @@ function normalizeDataInner(raw) {
       notifications: { ...DEFAULT_SETTINGS.notifications, ...(s.notifications || {}), ...normalizujTicho(s.notifications) },
       disabledConnectors: Array.isArray(s.disabledConnectors) ? s.disabledConnectors.filter((x) => typeof x === 'string') : [],
       lanAccess: s.lanAccess === true,
-      tailscaleAccess: s.tailscaleAccess === true,
       onboardingDismissed: s.onboardingDismissed === true,
       welcomeCompleted: s.welcomeCompleted === true,
       objevHotovo: s.objevHotovo === true,
@@ -246,7 +245,8 @@ function normalizeDataInner(raw) {
     nastroje: normalizeNastroje(d.nastroje),
     push: normalizePush(d.push),
     // Spárované telefony: v datech leží jen hash tokenu, nikdy použitelný token.
-    lanDevices: Array.isArray(d.lanDevices)
+    // S vypnutým přístupem nesmí zůstat žádné (telefony, které chodily jen přes Tailscale).
+    lanDevices: s.lanAccess === true && Array.isArray(d.lanDevices)
       ? d.lanDevices
         .filter((x) => x && typeof x.id === 'string' && typeof x.hash === 'string' && /^[0-9a-f]{64}$/.test(x.hash))
         .slice(0, 10)

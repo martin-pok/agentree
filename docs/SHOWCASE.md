@@ -45,4 +45,4 @@ Alternativně `npm run build:extension` vytvoří ZIP v `dist/`; před načtení
 
 ## Telefon
 
-Zapnutý a bdělý Mac, běžící aplikace, povolená domácí síť/Tailscale a spárovaný telefon. Červené zavření okna nevadí, Cmd+Q nebo vypnutí Macu ano. Trvalý přístup bez Macu vyžaduje samostatný hostitel; viz REMOTE.md.
+Zapnutý a bdělý Mac, běžící aplikace, povolená domácí síť a spárovaný telefon. Červené zavření okna nevadí, Cmd+Q nebo vypnutí Macu ano. Trvalý přístup bez Macu vyžaduje samostatný hostitel; viz REMOTE.md.

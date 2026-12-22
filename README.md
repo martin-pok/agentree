@@ -4,7 +4,9 @@
 
 **Všichni AI agenti na jednom místě, v reálném čase.** Agenteeq vidí, co právě dělá Claude Code, Codex, Cursor, Copilot i webové chaty (ChatGPT, Claude.ai, Gemini, Microsoft Copilot, Perplexity, Grok, Qwen). Ukáže živý přepis a průběh úlohy. Upozorní, když agent potřebuje tvé rozhodnutí, narazí na limit nebo když útrata přeroste rozpočet.
 
-> **0.47.11** — neveřejné vydání v přípravě: plynulejší seznam agentů, lišta a rozšíření přiznají nezjištěný stav, stavy Qwen Code.
+> **0.47.12** — neveřejné vydání v přípravě: bez Tailscale a rad k tunelům; telefon v domácí Wi-Fi zůstává.
+>
+> **0.47.11** — [veřejné Preview z 22. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.11): plynulejší seznam agentů, lišta a rozšíření přiznají nezjištěný stav, stavy Qwen Code.
 >
 > **0.47.10** — [veřejné Preview z 22. 12. 2026](https://github.com/martin-pok/agentree/releases/tag/v0.47.10): klik vede do okna, kde agent opravdu běží, druhá licence pokračuje pod svým účtem, pravdivé stavy Codex Cloudu, Copilotu a Gemini CLI.
 >
@@ -125,7 +127,7 @@ Vzdálené relace Claude Code z Claude Desktopu se načítají automaticky z mí
 
 ```bash
 npm run audit:data  # porovná, co aplikace ukazuje, se surovými zdroji na tomto Macu
-npm test          # 1553 testů: parsery, stav, upozornění, rozpočty, hooky, projekty, spouštění, licence, dovednosti, vlastní agenti, kredity, HTTP API, realtime stream, Tailscale, web, rozšíření, vydání a DMG
+npm test          # 1553 testů: parsery, stav, upozornění, rozpočty, hooky, projekty, spouštění, licence, dovednosti, vlastní agenti, kredity, HTTP API, realtime stream, web, rozšíření, vydání a DMG
 npm run check     # syntaktická kontrola všech JS souborů
 npm run smoke     # zabalí balíček, nainstaluje ho do dočasné složky a ověří, že běží
 npm run dev       # server s automatickým restartem při změně src/
@@ -159,6 +161,6 @@ Než začneš měnit kód (člověk i AI agent), přečti **[AGENTS.md](AGENTS.m
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Vize, zákazník, hodnota, hypotézy monetizace (neověřené) |
 | [docs/BRAND.md](docs/BRAND.md) | Jméno produktu: kde všude žije, co stojí přejmenování a jak ho udělat bez ztráty dat |
 | [docs/legal/README.md](docs/legal/README.md) | **Pracovní, neúčinné právní návrhy k revizi**: CZ/EN Terms, GDPR audit, ochrana značky, IP evidence, bezplatné audity a předkomerční checklist |
-| [docs/REMOTE.md](docs/REMOTE.md) | Přístup z telefonu mimo domácí síť: napojení na Tailscale, veřejné tunely, hranice |
+| [docs/REMOTE.md](docs/REMOTE.md) | Přístup z telefonu v domácí síti, rozhraní na webu, hranice |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Cesta z lokální bety k SaaS, s akceptačními kritérii |
 | [CHANGELOG.md](CHANGELOG.md) | Historie verzí |

@@ -109,6 +109,19 @@ export async function startTestServer(env = {}, appOptions = {}) {
   };
 }
 
+// Spárovaný telefon bez skutečné Wi‑Fi. Testovací server naslouchá jen na 127.0.0.1, takže požadavek
+// s hlavičkou `x-test-telefon` dostane adresu protistrany z domácí sítě – přesně to server vidí
+// u telefonu. Zapne i přístup z domácí sítě a pustí hlavičku Host s adresou počítače.
+export const TELEFON = { 'X-Test-Telefon': '1' };
+export function povolTelefon(s, host = '192.168.1.20') {
+  s.app.datastore.data.settings.lanAccess = true;
+  s.app.lan.hosts = () => [host];
+  s.server.prependListener('request', (req) => {
+    const adresa = req.headers['x-test-telefon'] ? '192.168.1.50' : '127.0.0.1';
+    Object.defineProperty(req.socket, 'remoteAddress', { configurable: true, get: () => adresa });
+  });
+}
+
 // Minimalistický SSE klient nad fetch – sbírá události do pole.
 export async function openStream(url) {
   const controller = new AbortController();

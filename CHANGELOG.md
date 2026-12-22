@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.47.12 – 2026-12-22 · Bez Tailscale
+
+- **Tailscale je pryč z aplikace i z webu:** zmizel přepínač „Přístup přes Tailscale“ i karta „Mimo domov“ s radami k Cloudflare Tunnelu a ngroku, která bez něj nefungovala. Agenteeq je pro práci u počítače (rozhodnutí vlastníka).
+- **Telefon v domácí Wi-Fi funguje dál:** párování QR kódem a spárované telefony v domácí síti zůstávají. Telefony spárované jen přes Tailscale se po aktualizaci odpojí.
+- **Přísnější ochrana:** co přijde přes proxy nebo tunel na témž počítači, server vždy odmítne, i se spárovaným zařízením.
+- **Upozornění na telefon** se už nenabízejí: vyžadují HTTPS a to domácí síť nemá. Dříve zapnuté odběry jde v Nastavení vyzkoušet a vypnout.
+
 ## 0.47.11 – 2026-12-22 · Plynulejší seznam, poctivější lišta
 
 - **Živá změna nepřekresluje celý seznam:** pět pravidel vzhledu nutilo prohlížeč při každé události přepočítat celý seznam agentů. Teď počítá 65 prvků místo 990. Při 40 agentech je nejdelší záseknutí asi o třetinu kratší (165–189 ms místo 227–257 ms, měřeno v Chromiu se čtyřikrát zpomaleným procesorem).

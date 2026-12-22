@@ -12,15 +12,14 @@ Události pro Dock/menubar a nativní oznámení jdou přímo z vlastněného pr
 
 ## Kdo se k serveru dostane
 
-Server poslouchá na `127.0.0.1`. Další adresa vzniká jen po výslovném zapnutí v Nastavení –
-buď v domácí síti (`settings.lanAccess`), nebo v privátní síti Tailscale (`settings.tailscaleAccess`).
-Jsou to dvě nezávislé cesty a `src/lan.js` je smiřuje jedním průchodem: zavře, co tam nepatří,
-a otevře, co chybí, takže zapnutí jedné nikdy neshodí druhou.
+Server poslouchá na `127.0.0.1`. Další adresa vzniká jen po výslovném zapnutí v Nastavení,
+a to v domácí síti (`settings.lanAccess`). `src/lan.js` při každé změně zavře, co tam nepatří,
+a otevře, co chybí. Přístup mimo domácí síť aplikace nemá.
 
 Výjimku „tohle je z Macu“ (bez tokenu, s přístupem k PINu a seznamu zařízení) dostane požadavek
 jen tehdy, když přišel po smyčce **a** hlásí se na `Host: 127.0.0.1`/`localhost` **a** nenese
-hlavičky od reverzní proxy. Samotná adresa protistrany nestačí: `tailscale serve` se na server
-obrací z `127.0.0.1` za cizí zařízení v tailnetu. Podrobně v `docs/SECURITY.md`.
+hlavičky od reverzní proxy. Samotná adresa protistrany nestačí: proxy nebo tunel na témž
+počítači se na server obrací z `127.0.0.1` za cizí zařízení. Takový požadavek server vždy odmítne. Podrobně v `docs/SECURITY.md`.
 
 Ve veřejném vydání je nutný Developer ID podpis a notarizace. Lokální build je ad-hoc podepsaný, s automatickou kontrolou podpisu. Build probíhá mimo iCloud/File Provider, který jinak během podepisování doplňuje nepovolená metadata Finderu.
 

@@ -317,7 +317,7 @@ Regrese interakcí modalu jsou povinné: křížek, klik mimo, Escape a návrat 
 | `test/launcher.test.mjs` | Nabídka agentů podle instalace, plány pro Claude Code / Codex / web / Ollama, zadání nikdy v příkazu, validace vstupů, lokální chat nad falešnou Ollamou (stream, historie, 409, chyba modelu) |
 | `test/license-runs.test.mjs` | Licence (platná, podvržená, cizí klíč, formát, vypršení, tarif), zamykání funkcí, běhy na pozadí (hotovo, selhání, zastavení, chybějící program) |
 | `test/projects-launch-http.test.mjs` | Projekty přes API včetně SSE a automatického zařazení, export CSV, spuštění agenta (zkušební režim), 402 bez licence a odemčení licencí, limit projektů, lokální chat, běhy, automatické spouštění, procházení složek |
-| `test/tailscale.test.mjs` | Adresy v tailnetu (hranice rozsahu `100.64.0.0/10`), MagicDNS jméno a jeho přednost před adresou, povolené hodnoty hlavičky `Host`, poctivé selhání listeneru na adrese, kterou Mac nemá, a odmítnutí zapnutí bez běžícího Tailscale přes API |
+| `test/pristup-pres-proxy.test.mjs` | Povolené hodnoty hlavičky `Host`, odmítnutí proxy a tunelů i se spárovaným zařízením, zahození starého přepínače Tailscale, Tailscale se nevrátil do rozhraní, webu ani API |
 | `test/extension-assets.test.mjs` | Shoda písem a barevných tokenů rozšíření s aplikací, licence písem, maximální váha 500, platnost a determinismus vlastního ZIP balíčku |
 | `test/site.test.mjs` | Sestavení webu (landing page v kořeni, rozhraní na `/app`, data živé prohlídky, přepis manifestu a `sw.js`), existence všech odkazovaných souborů, design systém a váhy písma, popisek „Ukázka rozhraní“ u každého panelu, živá prohlídka jen na dívání se snímky jako zálohou |
 | `test/ukazka.test.mjs` | Ukázkový režim `/app?ukazka`: posun časů na „teď“, jen čtení ze snímku (zápis 403, žádná síť), hlášení připravenosti jen vlastnímu původu, data označená „UKÁZKA“ a bez cest ze stroje, kde se web sestavuje |
@@ -355,15 +355,11 @@ Pravidla: testy nikdy nečtou skutečné `~/.claude`, `~/.codex` ani `~/.agentee
 - [ ] V Nastavení přepni Světlý / Tmavý / Podle systému; změna je okamžitá, po restartu zůstane a `Podle systému` zareaguje na změnu macOS bez restartu.
 - [ ] Dark mode: běžný text, pomocný text, badge, ovládací prvky, grafy a fokus mají čitelný kontrast; žádná světlá karta nemá světlý text a žádný tmavý povrch tmavý text.
 
-### Přístup z telefonu a Tailscale
+### Přístup z telefonu
 
-- [ ] Nastavení → **Přístup přes Tailscale**: bez nainstalovaného Tailscale je přepínač vypnutý a karta nabízí kroky k instalaci.
-- [ ] S přihlášeným Tailscale zapni přepínač → karta ukáže adresu (`jméno.tailnet.ts.net:4620`) a kopírování funguje.
-- [ ] Z telefonu ve stejném tailnetu otevři tu adresu → objeví se párovací obrazovka; bez kódu se nenačte nic.
-- [ ] Vytvoř kód na Macu, zadej ho na telefonu → přehled se načte a živě se aktualizuje.
-- [ ] Zapni k tomu i **Přístup z domácí sítě** a jednu z cest vypni → druhá dál funguje a telefon zůstává spárovaný.
-- [ ] Vypni obě → z telefonu se nepřipojí nic a spárovaná zařízení zmizí ze seznamu.
-- [ ] Spusť `tailscale serve` → karta ohlásí HTTPS adresu; po `tailscale serve reset` zase ne.
+- [ ] Nastavení → **Otevřít na telefonu**: zapni přístup z domácí sítě, vytvoř QR kód a naskenuj ho telefonem ve stejné Wi-Fi → přehled se načte a živě se aktualizuje.
+- [ ] Bez spárování telefon neukáže žádná data.
+- [ ] Vypni přístup → telefon se nepřipojí a spárovaná zařízení zmizí ze seznamu.
 
 ### Web (landing page)
 
@@ -547,13 +543,12 @@ potvrdit Mac. Nic z druhé skupiny se nevydává za ověřené.
 | Kontrast WCAG 2.2 AA (landing page) | Všechny texty splňují AA – měřeno nad vykreslenou stránkou (1440 px light/dark, 375 px light/dark) |
 | Kontrast WCAG 2.2 AA (okno rozšíření) | Všechny texty splňují AA – 344 px, světlý i tmavý režim, spárované i nespárované |
 | `npm run smoke` | Balíček 0.12.0 (132 souborů, 744 kB) se nainstaluje a běží; písma rozšíření jsou v balíčku |
-| Ochrana proti DNS rebindingu a proxy | Požadavek přeposlaný proxy z tohoto Macu nedostane práva desktopové aplikace: PIN, přepínače ani `/api/launch` se za ním nevydají (`test/tailscale.test.mjs`) |
+| Ochrana proti DNS rebindingu a proxy | Požadavek přeposlaný proxy z tohoto Macu nedostane práva desktopové aplikace: PIN, přepínače ani `/api/launch` se za ním nevydají (`test/pristup-pres-proxy.test.mjs`) |
 | `npm run qa:contrast` (aplikace) | Všech 8 obrazovek × světlý/tmavý × 1440/375 px splňuje AA. Nalezena a opravena skutečná chyba: odznak „Ověřeno“ 4,45:1 → token `--ok` ztmaven na `#0B6F5F` |
-| Tailscale: jednotky a HTTP | Detekce adres, MagicDNS, `Host`, selhání listeneru a odmítnutí zapnutí bez tailnetu (`test/tailscale.test.mjs`) |
 
 **Zbývá ověřit na macOS** (`npm run release:mac`): build `.app` (swiftc, codesign, notarizace),
 výměna aplikace v `/Applications`, nativní oznámení, Klíčenka, převzetí portu po starší verzi,
-ruční QA checklist výše – zvlášť část „Přístup z telefonu a Tailscale“ proti živému tailnetu.
+ruční QA checklist výše – zvlášť část „Přístup z telefonu“.
 
 ## Protokol ověření – 0.6.0 (12. 9. 2026, macOS, Node 24.18)
 

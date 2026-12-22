@@ -256,7 +256,6 @@ const MIMO_ROZHRANI = {
   'src/ucet-stranka.js': null,
   'src/projects.js': ['Potřebuje rozhodnutí', 'Vyčerpaný limit', 'Čeká na zadání', 'Nečinná', 'Zahájeno', 'Poslední aktivita', 'Počet zadání', 'Hodiny s aktivitou (30 dní)', 'Složka', 'Mimo okno sledování'], // hlavička a stavy v CSV
   'src/spend.js': ['Ručně', 'Měsíc', 'Datum platby', 'Služba', 'Účet / licence', 'Opakování', 'Poznámka', 'Částka', 'Měna', 'Kurz na', 'Částka v', 'měsíčně', 'měsíčně do', 'jednorázově', 'Předplatné'], // CSV
-  'src/tunnel.js': ['binárka ({0}) nebo', '"cloudflared" v PATH', '"ngrok" v PATH; běžící', 'uživatel spustí "'], // technický popis, rozhraní ho nezobrazuje
   'src/connectors/local-agents.js': ['vysoká', 'nízká'], // kód jistoty, klient ho porovnává
   'src/connectors/claude-code.js': ['týden {0} %'], // stavový řádek v Claude Code
   'src/rozhodnuti.js': ['The user denied this action in Agenteeq.'], // zpráva pro model v Claude Code, ne pro rozhraní

@@ -146,15 +146,15 @@ for (const d of DOTAZY) {
   });
 }
 
-test('pomocník: upozornění na telefon a noční ticho vedou rovnou na přepínač', async () => {
+test('pomocník: upozornění vedou do Upozornění, noční ticho rovnou na přepínač', async () => {
   const tel = zeptej('Jak zapnu upozornění na telefon?', 'cs-CZ');
   assert.equal(tel.topic, 'alerts');
-  assert.equal(tel.cile[0].prepinac, 'push-telefon');
+  assert.equal(tel.cile[0].karta, 'notifications');
   const noc = zeptej('jak vypnu notifikace v noci', 'cs-CZ');
   assert.equal(noc.cile[0].prepinac, 'quietHours');
   await overOdkaz(tel.cile[0], 'telefon');
   await overOdkaz(noc.cile[0], 'noc');
-  assert.equal(zeptej('Jak se dostanu k Agenteeq přes Tailscale?', 'cs-CZ').cile[0].karta, 'tailscale');
+  assert.equal(zeptej('Jak si otevřu Agenteeq na telefonu?', 'cs-CZ').cile[0].karta, 'phone');
 });
 
 test('pomocník: nastavení mimo hlavní záměry najde v rejstříku (spouštění po přihlášení)', async () => {

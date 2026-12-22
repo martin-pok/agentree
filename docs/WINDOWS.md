@@ -53,7 +53,7 @@ Konektory, které čtou z domovské složky, mají na Windows tutéž cestu – 
 | Náklady z Admin API | HTTPS, na systému nezávislé |
 
 Dál funguje celý zbytek jádra: model stavu, úložiště, statistiky, útrata, projekty, git
-worktrees, přístup z telefonu i Tailscale.
+worktrees, přístup z telefonu.
 
 **Neověřeno:** že Claude Code a Codex na Windows opravdu ukládají do `%USERPROFILE%\.claude`
 a `%USERPROFILE%\.codex`. Cesta se poskládá správně, ale jestli tam ty nástroje skutečně

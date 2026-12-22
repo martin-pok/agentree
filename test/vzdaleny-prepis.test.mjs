@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { startTestServer, api, waitFor } from './helpers.mjs';
+import { startTestServer, api, waitFor, povolTelefon, TELEFON } from './helpers.mjs';
 import { pushEntry } from '../src/model.js';
 import { remoteScope } from '../src/remote-scope.js';
 
-// Spárované zařízení (telefon přes domácí síť nebo Tailscale, docs/REMOTE.md) vidí souhrny, ne celé
+// Spárované zařízení (telefon v domácí síti, docs/REMOTE.md) vidí souhrny, ne celé
 // přepisy konverzací ani výstup agentů. Přepis zůstává jen na hostiteli – v odpovědi, v proudu SSE
 // i na samostatné adrese přepisu.
 
-const JMENO = 'mac-mini.tailabcd.ts.net';
+const JMENO = '192.168.1.20';
 const TAJNE = 'Tajný kód klienta Sokol';
 
 function pozadavek(port, cesta, { method = 'GET', headers = {}, body, host = JMENO } = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: host, ...headers } }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: host, ...TELEFON, ...headers } }, (res) => {
       let data = '';
       res.on('data', (c) => { data += c; });
       res.on('end', () => resolve({ status: res.statusCode, body: data, cookie: res.headers['set-cookie'] }));
@@ -39,11 +39,7 @@ test('telefon: detail konverzace jen se souhrnem, přepis a výstup agenta jen n
   const s = await startTestServer();
   t.after(() => s.close());
   const port = Number(new URL(s.url).port);
-  // Jako za `tailscale serve`: spojení po smyčce, ale vlastní jméno v MagicDNS (tests/tailscale).
-  s.app.datastore.data.settings.tailscaleAccess = true;
-  const puvodni = s.app.lan.hosts;
-  s.app.lan.hosts = () => [JMENO];
-  t.after(() => { s.app.lan.hosts = puvodni; s.app.datastore.data.settings.tailscaleAccess = false; });
+  povolTelefon(s, JMENO);
 
   const { store } = s.app;
   const sess = store.ensure({ connector: 'claude-code', localId: 'prepis-1', provider: 'anthropic', app: 'Claude Code' });
@@ -78,7 +74,7 @@ test('telefon: detail konverzace jen se souhrnem, přepis a výstup agenta jen n
 
   // Proud: hostitel dostane událost s textem přepisu, telefon ne (souhrn konverzace ano).
   const mac = proud(port, { Host: `127.0.0.1:${port}` });
-  const tel = proud(port, { Host: JMENO, Cookie: cookie });
+  const tel = proud(port, { Host: JMENO, ...TELEFON, Cookie: cookie });
   t.after(() => { mac.zavri(); tel.zavri(); });
   await waitFor(() => mac.text().includes('event: hello') && tel.text().includes('event: hello'));
   pushEntry(sess, { at: Date.now() + 1, role: 'assistant', text: `${TAJNE} – odpověď` });
@@ -99,16 +95,14 @@ test('rozsah telefonu: přepis a výstup agenta ne, souhrny ano', () => {
 test('telefon dostane stav bez detailu žádosti; místní rozhodnutí se vrátí právě jednou', async (t) => {
   const s = await startTestServer({}, { networkInterfaces: () => ({}) });
   t.after(() => s.close());
-  s.app.datastore.data.settings.tailscaleAccess = true;
-  s.app.lan.hosts = () => [JMENO];
-  t.after(() => { s.app.datastore.data.settings.tailscaleAccess = false; });
+  povolTelefon(s, JMENO);
   const here = api(s.url), port = Number(new URL(s.url).port);
   const { pin } = (await here.send('POST', '/api/lan/pin', {})).body;
   const par = await pozadavek(port, '/api/lan/pair', { method:'POST', headers:{ 'X-Agenteeq':'1','Content-Type':'application/json' }, body:JSON.stringify({pin:pin.code,label:'Testovací telefon'}) });
   assert.equal(par.status,200);
   const cookie = String(par.cookie?.[0] || '').split(';')[0];
   const mac = proud(port, { Host: `127.0.0.1:${port}` });
-  const tel = proud(port, { Host: JMENO, Cookie: cookie });
+  const tel = proud(port, { Host: JMENO, ...TELEFON, Cookie: cookie });
   t.after(() => { mac.zavri(); tel.zavri(); });
   await waitFor(() => mac.text().includes('event: hello') && tel.text().includes('event: hello'));
 

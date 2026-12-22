@@ -677,7 +677,7 @@ test('dlaždice Stav agentů: jemný přechod 45° bez rámečku, číslo v tón
 
 // Orámovaná poznámka s gradientem vypadala „skoro jak button“. Obyčejná poznámka je prostý text,
 // rámeček a výplň má jen varování (docs/DESIGN.md, „Vysvětlující texty patří pod i“).
-test('poznámky v kartách jsou prostý text, rámeček má jen varování; „Zjištění ještě neproběhlo“ je štítek u tlačítka', async () => {
+test('poznámky v kartách jsou prostý text, rámeček má jen varování', async () => {
   const css = await zdroj('public/styles.css');
   const note = css.match(/^\.set-note \{[^}]+\}/m)?.[0] || '';
   assert.ok(note, 'pravidlo .set-note existuje');
@@ -692,7 +692,6 @@ test('poznámky v kartách jsou prostý text, rámeček má jen varování; „Z
   assert.doesNotMatch(warn, /brass-tint/);
   const settings = await zdroj('public/js/views/settings.js');
   assert.doesNotMatch(settings, /Zjištění ještě neproběhlo/);
-  assert.match(settings, /t\.list\.length \? '' : `<span class="badge">\$\{tr\('nezjištěno'\)\}<\/span>`/, 'nezjištěný stav zůstává vidět');
 });
 
 test('mávnutí robota otáčí paži kolem ramene, ruka neodlétá', async () => {

@@ -186,7 +186,7 @@ test('přihlášení přes Google: odkaz s PKCE, návrat na tento Mac, výměna 
       // Účet v atrapě má fotku mimo Google – nestáhla se a cesta fotky vrací 404.
       assert.equal(stav.foto, '');
       assert.equal((await klient.get('/api/ucet/foto')).status, 404);
-      // Přes proxy (telefon přes Tailscale) se fotka nevydá – z účtu vidí jen stav.
+      // Přes proxy se fotka nevydá – z účtu vidí jen stav.
       assert.equal((await fetch(`${srv.url}/api/ucet/foto`, { headers: { 'X-Forwarded-For': '100.64.0.2' } })).status, 403);
 
       // Tentýž návrat podruhé (třeba obnovení stránky) už nic nepřihlásí.

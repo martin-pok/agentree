@@ -7,7 +7,7 @@ import { normalizePush, PUSH_ODBERY_MAX } from '../src/datastore.js';
 import { createPush } from '../src/push.js';
 import { AlertEngine } from '../src/alerts.js';
 import { remoteScope } from '../src/remote-scope.js';
-import { fakeDatastore, startTestServer, api, tempDir } from './helpers.mjs';
+import { fakeDatastore, startTestServer, api, tempDir, povolTelefon, TELEFON } from './helpers.mjs';
 
 // RFC 8291, příloha A: celá zpráva včetně hlavičky aes128gcm musí sedět bajt po bajtu.
 const RFC = {
@@ -186,15 +186,13 @@ test('telefon smí zapnout, vyzkoušet a zrušit jen upozornění na sebe', () =
   assert.equal(remoteScope('DELETE', '/api/push/abc').ok, false);
 });
 
-test('HTTP: odběr zapíná spárovaný telefon (přes tailscale serve), Mac ho vidí a zruší', async (t) => {
+test('HTTP: odběr zapíná spárovaný telefon, Mac ho vidí a zruší', async (t) => {
   const s = await startTestServer({ AGENTEEQ_HOME: await tempDir('agenteeq-data-') });
   t.after(() => s.close());
-  // Telefon za `tailscale serve`: spojení přijde po smyčce od proxy na tomhle Macu, s hlavičkami
-  // proxy. Server ho podle zTohotoMacu() bere jako cizí zařízení – přesně jako skutečný telefon.
-  s.app.datastore.data.settings.tailscaleAccess = true;
+  povolTelefon(s);
   const port = Number(new URL(s.url).port);
   const zTelefonu = (cesta, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: `127.0.0.1:${port}`, 'X-Forwarded-For': '100.101.102.103', 'X-Forwarded-Proto': 'https', ...headers } }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: `127.0.0.1:${port}`, ...TELEFON, ...headers } }, (res) => {
       let data = '';
       res.on('data', (c) => { data += c; });
       res.on('end', () => resolve({ status: res.statusCode, body: data ? JSON.parse(data) : null, cookie: res.headers['set-cookie'] }));
