@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { esc, fmtTok, rel, dateTime, dur, shortPath, plural, timeHM, hourTs, H } from '../format.js';
 import { glyph, pkey, ICON } from '../icons.js';
 import { miniBars, tokenBreakdown } from '../charts.js';
-import { fill, statusPill, kindLabel, howToAnswer, limitGauges, openButtons, toast, vetaStavu, otazkyHtml, emptyState, sTipem, ucetAgenta } from '../ui.js';
+import { fill, statusPill, kindLabel, howToAnswer, vedeKOdpovedi, limitGauges, openButtons, toast, vetaStavu, otazkyHtml, emptyState, sTipem, ucetAgenta } from '../ui.js';
 import { sessionTotal, chartColor } from '../data.js';
 import { projectById } from '../state.js';
 import { GRIP, applyOrder, saveOrder } from '../layout-prefs.js';
@@ -406,7 +406,7 @@ function update() {
     ${akce ? `<div class="session-actions">${akce}</div>` : ''}`);
 
   fill(el, 'banner', s.status === 'needs_input'
-    ? `<div class="banner banner--action" role="alert">${ICON.hand}<div><strong>${esc(kindLabel(s.pending?.kind))}</strong><p>${esc(s.reason)}</p>${rozhodnutiPro(s) ? `${podrobnostiRozhodnuti(rozhodnutiPro(s), { slozka: false })}<div class="banner-actions">${tlacitkaRozhodnuti(rozhodnutiPro(s), { small: true })}</div>` : s.open?.length ? `<div class="banner-actions">${openButtons(s, { small: true })}</div>` : `<p class="small muted">${esc(howToAnswer(s))}</p>`}</div></div>`
+    ? `<div class="banner banner--action" role="alert">${ICON.hand}<div><strong>${esc(kindLabel(s.pending?.kind))}</strong><p>${esc(s.reason)}</p>${rozhodnutiPro(s) ? `${podrobnostiRozhodnuti(rozhodnutiPro(s), { slozka: false })}<div class="banner-actions">${tlacitkaRozhodnuti(rozhodnutiPro(s), { small: true })}</div>` : `${vedeKOdpovedi(s) ? '' : `<p class="small muted">${esc(howToAnswer(s))}</p>`}${s.open?.length ? `<div class="banner-actions">${openButtons(s, { small: true, primary: vedeKOdpovedi(s) })}</div>` : ''}`}</div></div>`
     : s.status === 'limited'
       ? `<div class="banner banner--limit" role="alert">${ICON.alert}<div><strong>${tr('Vyčerpaný limit')}</strong><p>${esc(s.reason)}</p>${s.limit?.resetsAt && !s.limit.label ? `<p class="small muted">${tr('Obnoví se {0}.', dateTime(s.limit.resetsAt))}</p>` : ''}</div></div>`
       : s.status === 'failed'

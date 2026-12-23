@@ -591,6 +591,10 @@ export function howToAnswer(s) {
   return tr('Odpověz v aplikaci, kde agent běží.');
 }
 
+// Vede některé tlačítko tam, kde se dá odpovědět? Na Windows (a u nástrojů bez cíle) zbývá jen
+// „Otevřít složku“ – ta čekajícímu agentovi nepomůže, takže se musí říct, kde odpovědět.
+export const vedeKOdpovedi = (s) => (s.open || []).some((t) => t.id !== 'folder');
+
 export const agentHref = (id) => `#/agent/${encodeURIComponent(id)}`;
 // Kam vede klik na upozornění. Souhrn nese vlastní cíl (seznam agentů, Útrata…), ostatní vedou
 // do konverzace nebo na seznam upozornění. Cíl přijde ze serveru, ale bere se jen tvar „#/…“.
@@ -626,10 +630,11 @@ export function decisionCard(s) {
     <div class="decision-body">
       <p class="decision-reason">${esc(s.reason)}</p>
       <a class="decision-title" href="${agentHref(s.id)}">${esc(s.title)}</a>
+      ${s.status === 'needs_input' && !r && !vedeKOdpovedi(s) ? `<p class="small muted">${esc(howToAnswer(s))}</p>` : ''}
       ${r ? `<div class="decision-rozh">${podrobnostiRozhodnuti(r, { ikonaSlozky: ICON.folder })}</div>` : ''}
     </div>
     <div class="decision-actions">
-      ${r ? tlacitkaRozhodnuti(r, { small: true }) : s.open?.length ? openButtons(s, { small: true, max: 2 }) : `<a class="btn btn--sm btn--primary" href="${agentHref(s.id)}">${tr('Detail')}</a>`}
+      ${r ? tlacitkaRozhodnuti(r, { small: true }) : s.open?.length ? openButtons(s, { small: true, max: 2, primary: vedeKOdpovedi(s) }) : `<a class="btn btn--sm btn--primary" href="${agentHref(s.id)}">${tr('Detail')}</a>`}
       ${s.open?.length ? `<a class="link decision-detail" href="${agentHref(s.id)}">${tr('Detail agenta')}${ICON.arrow || ''}</a>` : ''}
     </div>
   </li>`;

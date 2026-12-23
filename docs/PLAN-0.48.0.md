@@ -14,7 +14,7 @@
 - [x] Přepnutí do aplikace, ve které agent běží; v Terminálu a iTermu do panelu (0.47.10, Beta).
 - [ ] Přepnutí na panel potvrzené na skutečném Macu.
 - [x] Upozornění a ikona v liště vedou do detailu čekajícího agenta, rozšíření rovnou tam, kam tlačítko v detailu; stejně na Macu i na Windows (0.47.12, překlad ověřuje CI, klik na skutečném zařízení neověřen).
-- [ ] Windows: přepnutí do okna běžícího agenta, nebo pravdivé vysvětlení, proč to nejde.
+- [x] Windows: přepnutí do okna běžícího agenta, nebo pravdivé vysvětlení, proč to nejde (0.47.12: čekající agent řekne, kde odpovědět, místo aby nabídl jen složku; přepnutí do okna zatím není).
 
 ### 3. Víc účtů bez míchání
 - [x] Konverzace pokračuje pod svou licencí; přepnutí účtu nepřepíše historii (0.47.10).

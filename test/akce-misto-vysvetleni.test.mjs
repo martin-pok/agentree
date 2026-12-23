@@ -60,8 +60,20 @@ test('Přehled bez rozpočtu nabídne jeho nastavení a Útrata dialog rovnou ot
 test('agent, který čeká na odpověď, má tlačítko k otevření přímo v pruhu', async () => {
   const session = await zdroj('public/js/views/session.js');
   const banner = session.slice(session.indexOf("fill(el, 'banner'"), session.indexOf("fill(el, 'live'"));
-  assert.match(banner, /s\.status === 'needs_input'[\s\S]*?s\.open\?\.length \? `<div class="banner-actions">\$\{openButtons\(s, \{ small: true \}\)\}<\/div>` : `[^`]*howToAnswer\(s\)/,
-    'tlačítka z nabídky serveru (všechna – hlavička je pak už neopakuje), věta jen když žádné tlačítko není');
+  assert.match(banner, /s\.status === 'needs_input'[\s\S]*?vedeKOdpovedi\(s\) \? '' : `[^`]*howToAnswer\(s\)[\s\S]*?s\.open\?\.length \? `<div class="banner-actions">\$\{openButtons\(s, \{ small: true, primary: vedeKOdpovedi\(s\) \}\)\}<\/div>`/,
+    'tlačítka z nabídky serveru (všechna – hlavička je pak už neopakuje), věta vždy, když žádné nevede k odpovědi');
+});
+
+test('kde zbývá jen „Otevřít složku“ (Windows), čekající agent řekne, kde odpovědět', async () => {
+  const { decisionCard, vedeKOdpovedi } = await import('../public/js/ui.js');
+  const s = { id: 'claude-code:1', connector: 'claude-code', provider: 'anthropic', app: 'Claude Code', title: 'Build', status: 'needs_input', reason: 'Povolit příkaz?', pending: { kind: 'approval', at: 1 }, lastAt: 1, open: [{ id: 'folder', label: 'Otevřít složku' }] };
+  assert.equal(vedeKOdpovedi(s), false);
+  const html = decisionCard(s);
+  assert.match(html, /Odpověz v okně, kde konverzace běží\./);
+  assert.doesNotMatch(html, /btn--primary/, 'složka není hlavní krok');
+  const naMacu = decisionCard({ ...s, open: [{ id: 'terminal', label: 'Pokračovat v Terminálu' }, ...s.open] });
+  assert.doesNotMatch(naMacu, /Odpověz v okně/);
+  assert.match(naMacu, /btn--primary[^>]*data-open-target="terminal"/);
 });
 
 test('rozhraní se neomlouvá a nemluví v první osobě', async () => {

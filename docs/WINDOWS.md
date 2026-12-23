@@ -4,7 +4,7 @@ Tenhle dokument říká, co na Windows **doloženě** funguje, co ne, a co by st
 aplikace. Nic tu není odhad. Kde důkaz chybí, je to napsané slovem „neověřeno“.
 
 Zdroj důkazů: `.github/workflows/test.yml` – testy a `npm run smoke:server` běží na
-`ubuntu-latest`, `macos-latest` i `windows-latest` při každém pushi.
+`ubuntu-latest`, `windows-latest` i na macOS (úloha „aplikace pro Mac“) při každém pushi.
 
 ## Krátká odpověď
 
