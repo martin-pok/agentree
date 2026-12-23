@@ -31,11 +31,15 @@ export function createHomeStudio(el) {
   const refresh = () => {
     saved = loadPersonas();
     stavPlochy();
+    const agenti = new Map(agentsList().map((x) => [x.id, x]));
     el.querySelectorAll('.pb-agents li[data-key]').forEach((li, i) => {
       const p = saved[li.dataset.key] || {};
       const index = [...String(li.dataset.key)].reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
       const logo = li.querySelector('.pb-agent-logo');
       if (!logo) return;
+      // Robota, jméno a model kreslí tahle funkce, ne šablona karty: sloučení živé oblasti je nechá být
+      // (ui.js). Dřív se s každou událostí zahodily a nakreslily znovu a robot začal pohyb od začátku.
+      logo._vlastni = true;
       logo.classList.add('studio-avatar');
       logo.style.setProperty('--persona', colors.includes(p.color) ? p.color : colors[index]);
       const type = avatars.includes(p.avatar) ? p.avatar : avatars[index];
@@ -45,10 +49,10 @@ export function createHomeStudio(el) {
       // Pod názvem je u každé karty vždy logo služby a model – podle nich se v aplikaci orientuje.
       // Vlastní jméno robota je jen drobný popisek vedle robota, mimo tok textu, takže karty se
       // jménem i bez něj zůstávají zarovnané stejně.
-      const a = agentsList().find((x) => x.id === li.dataset.key);
+      const a = agenti.get(li.dataset.key);
       const title = li.querySelector('.pb-agent-text b');
       let model = li.querySelector('.studio-model');
-      if (!model) { model = document.createElement('span'); model.className = 'studio-model'; }
+      if (!model) { model = document.createElement('span'); model.className = 'studio-model'; model._navic = true; }
       if (title?.nextElementSibling !== model) title?.after(model);
       const obsahModelu = a ? `<span class="cell-logo">${glyph(a)}</span><span class="sr-only">${esc(a.app)} · </span><span>${esc(modelPopis(a.model) || a.app)}</span>` : '';
       if (model.innerHTML !== obsahModelu) model.innerHTML = obsahModelu;
@@ -56,7 +60,7 @@ export function createHomeStudio(el) {
       // Jméno má každý agent, stejně jako na stránce Agenti: vlastní, jinak jméno jeho postavy.
       let jmeno = li.querySelector('.studio-jmeno');
       const nazev = jmenoAgenta({ id: li.dataset.key });
-      if (!jmeno) { jmeno = document.createElement('span'); jmeno.className = 'studio-jmeno'; logo.after(jmeno); }
+      if (!jmeno) { jmeno = document.createElement('span'); jmeno.className = 'studio-jmeno'; jmeno._navic = true; logo.after(jmeno); }
       if (jmeno.textContent !== nazev) jmeno.textContent = nazev;
       li.querySelector('.studio-nickname')?.remove();
     });

@@ -190,9 +190,21 @@ test('slučování přeskočí nezměněnou kartu s klíčem a pamatuje si, z ja
 
 test('nezměněný řádek seznamu agentů se při živé události nerozebírá z HTML', async () => {
   const ui = await zdroj('public/js/ui.js');
-  assert.match(ui, /zdroje\.get\(k\) === html \? `<i data-key="\$\{esc\(k\)\}" \$\{BEZE_ZMENY\}><\/i>` : html/);
+  assert.match(ui, /if \(n\?\._zdroj === html\) return `<i data-key="\$\{esc\(k\)\}" \$\{BEZE_ZMENY\}><\/i>`;/);
+  assert.match(ui, /kresba && n\?\._kresba === kresba \? html\.replace\(kresba, \(\) => /, 'nezměněný robot změněného řádku se nerozebírá');
   const agenti = await zdroj('public/js/views/agents.js');
   assert.match(agenti, /\{ pred: hlava, seznam \}/, 'Agenti předávají řádky zvlášť');
+});
+
+test('robota, jméno a model v pásu na Přehledu sloučení nezahodí', async () => {
+  const ui = await zdroj('public/js/ui.js');
+  assert.match(ui, /if \(a\._vlastni\) return;/);
+  assert.match(ui, /while \(kurzor\?\._navic\) kurzor = kurzor\.nextSibling;/);
+  assert.match(ui, /if \(!kurzor\._navic\) a\.removeChild\(kurzor\);/);
+  const studio = await zdroj('public/js/home-studio.js');
+  assert.match(studio, /logo\._vlastni = true;/);
+  assert.match(studio, /model\._navic = true;/);
+  assert.match(studio, /jmeno\._navic = true;/);
 });
 
 // Pravidlo `li + li` nebo `rect + rect` má před znakem sourozence jen název značky. Prohlížeč ho proto
