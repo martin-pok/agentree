@@ -189,7 +189,7 @@ function normalizeDataInner(raw) {
     // ručně nebo starší verzí Agenteeq; `od` je pak chvíle, kdy ho Agenteeq poprvé viděl.
     claudeHooks: Number(d.claudeHooks?.od) > 0 ? { od: Number(d.claudeHooks.od), presne: d.claudeHooks.presne === true } : null,
     // Čtení okna aplikace ChatGPT (src/connectors/chatgpt-app.js) zapnuté tlačítkem Napojit.
-    chatgptApp: { zapnuto: d.chatgptApp?.zapnuto === true },
+    chatgptApp: { zapnuto: d.chatgptApp?.zapnuto === true, cteno: d.chatgptApp?.cteno === true },
     // Svolení číst přihlášení Claude Code z Klíčenky macOS (plán, limity, agenti v cloudu). Bez něj
     // Agenteeq do Klíčenky nesahá a macOS se na nic neptá (vlastník 14. 11. 2026).
     claudeKlicenka: { povoleno: d.claudeKlicenka?.povoleno === true },

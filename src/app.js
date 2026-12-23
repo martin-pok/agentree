@@ -327,7 +327,13 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     createCloudBillingConnector(ctx),
     createClaudeDesktopUsageConnector(ctx),
     createClaudeDesktopCodeConnector({ ...ctx, claudeCloud: { klicenka: () => klicenkaClaude(), ...claudeCloud } }),
-    createChatGptAppConnector({ ...ctx, povoleno: () => Boolean(datastore.data.chatgptApp?.zapnuto) }),
+    createChatGptAppConnector({ ...ctx, povoleno: () => Boolean(datastore.data.chatgptApp?.zapnuto),
+      cteno: () => Boolean(datastore.data.chatgptApp?.cteno),
+      potvrdCteni: () => {
+        if (datastore.data.chatgptApp?.cteno) return;
+        datastore.data.chatgptApp = { ...datastore.data.chatgptApp, cteno: true };
+        datastore.saveSoon();
+      } }),
   ];
   // Pojistka proti přehlédnutému agentovi (src/bezici-agenti.js): běžící proces bez konverzace se
   // ukáže sám. Proměnná domova z jeho prostředí (CLAUDE_CONFIG_DIR, CODEX_HOME) přidá konektoru kořen,
@@ -1001,7 +1007,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     aplikace: () => ({ chatgpt: connectors['chatgpt-app']?.stavOkna?.() }),
     zapniAplikaci: async (id) => {
       if (id !== 'chatgpt') return;
-      datastore.data.chatgptApp = { zapnuto: true };
+      datastore.data.chatgptApp = { ...datastore.data.chatgptApp, zapnuto: true };
       datastore.save();
       await connectors['chatgpt-app']?.scan();
     },

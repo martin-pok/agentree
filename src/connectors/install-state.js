@@ -7,6 +7,9 @@
 import { ui } from '../texty.js';
 import { POCITAC } from '../platform.js';
 
+// Složka s konverzacemi existuje, ale chybí oprávnění ji číst: „nevím“, ne „zatím bez konverzací“.
+export const nectenoState = (slozky) => ({ state: 'error', detail: ui('Složku {0} nejde přečíst (chybí oprávnění), konverzace v ní nejsou vidět.', slozky.join(', ')) });
+
 export function noDataState({ installed, trace, name, traceLabel, whatMissing }) {
   if (installed === true) return { state: 'idle', detail: ui('{0} je nainstalovaný, ale {1}.', name, whatMissing) };
   if (installed === false) {

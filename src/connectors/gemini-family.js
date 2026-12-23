@@ -1,9 +1,9 @@
 import path from 'node:path';
 import fsp from 'node:fs/promises';
-import { statSafe, toTs, isInjectedPrompt, clip, clipBlock, MIN, DAY } from '../util.js';
+import { statSafe, slozkaNejdePrecist, toTs, isInjectedPrompt, clip, clipBlock, MIN, DAY } from '../util.js';
 import { touch, addTokens, resetTokens, pushEntry, resetTranscript } from '../model.js';
 import { watchTree, createFileQueue, listFiles } from '../watch.js';
-import { noDataState } from './install-state.js';
+import { noDataState, nectenoState } from './install-state.js';
 import { ui } from '../texty.js';
 
 // Gemini CLI a Qwen Code mají společný původ, ale jejich záznamy konverzací se rozešly:
@@ -225,6 +225,7 @@ export function createGeminiFamilyConnector(ctx, { id, name, dir, provider, app,
   const seen = new Map();
   let watcher = null;
   let exists = false;
+  let necteno = false;
   let lastEventAt = 0;
   const queue = createFileQueue(sync, 150);
 
@@ -281,6 +282,7 @@ export function createGeminiFamilyConnector(ctx, { id, name, dir, provider, app,
 
   async function scan() {
     exists = Boolean(await statSafe(path.join(config.sourceHome, dir)));
+    necteno = await slozkaNejdePrecist(root);
     for (const uroven of f.urovne) {
       for (const file of await listFiles(root, uroven, (x) => x.endsWith('.jsonl') || x.endsWith('.json'))) await queue.run(file);
     }
@@ -309,7 +311,7 @@ export function createGeminiFamilyConnector(ctx, { id, name, dir, provider, app,
       return {
         ...(count
           ? { state: 'connected', detail: ui('Sleduji {0} chatů.', count) }
-          : noDataState({ installed: ctx.installed?.bin(bin) ?? null, trace: exists, name: app, traceLabel: ui('složka ~/{0}', dir), whatMissing: ui('zatím neuložil žádný chat') })),
+          : necteno ? nectenoState([root]) : noDataState({ installed: ctx.installed?.bin(bin) ?? null, trace: exists, name: app, traceLabel: ui('složka ~/{0}', dir), whatMissing: ui('zatím neuložil žádný chat') })),
         count,
         watching: Boolean(watcher?.active),
         lastEventAt,
