@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { statSafe, readJson, toTs, clip, clipBlock, isInjectedPrompt, MIN, DAY } from '../util.js';
+import { statSafe, slozkaNejdePrecist, readJson, toTs, clip, clipBlock, isInjectedPrompt, MIN, DAY } from '../util.js';
 import { touch, addTokens, resetTokens, pushEntry, resetTranscript } from '../model.js';
 import { todosProgress } from './claude-code.js';
 import { appSupportDir, JE_WINDOWS } from '../platform.js';
-import { noDataState } from './install-state.js';
+import { noDataState, nectenoState } from './install-state.js';
 import { watchExactFile } from '../watch.js';
 import { ui } from '../texty.js';
 
@@ -65,6 +65,8 @@ export function applyCursorComposer(s, { header, head, data, bubbles, folder, no
   s.running = generating && now - Math.max(s.lastAt, dbChangedAt) < 10 * MIN;
   s.runningAt = s.running ? now : s.lastAt;
   s.activity = s.running ? ui('Pracuje v editoru') : '';
+  // `status: aborted` = uživatel běh zastavil: ne „hotovo“, ale „přerušeno“.
+  s.prerusenoAt = !s.running && data?.status === 'aborted' ? s.lastAt : 0;
   s.pending = head?.hasBlockingPendingActions ? { kind: 'permission', text: ui('Cursor čeká na schválení akce'), at: s.pending?.at || toTs(header.lastUpdatedAt) || now, source: 'cursor' } : null;
 }
 
@@ -115,7 +117,11 @@ export function createCursorConnector(ctx) {
   async function prochod() {
     const stat = await statSafe(dbPath);
     exists = Boolean(stat);
-    if (!stat) return;
+    if (!stat) {
+      const slozka = path.dirname(dbPath);
+      error = await slozkaNejdePrecist(slozka) ? nectenoState([slozka]).detail : '';
+      return;
+    }
     const wal = await statSafe(`${dbPath}-wal`);
     const sig = `${stat.mtimeMs}:${stat.size}:${wal?.mtimeMs || 0}:${wal?.size || 0}`;
     const now = Date.now();
@@ -141,27 +147,32 @@ export function createCursorConnector(ctx) {
       let headers;
       try {
         headers = db.prepare(CURSOR_HEADERS_SQL).all(since);
-      } catch {
+      } catch (err) {
+        // Starší Cursor tuhle tabulku nemá. Cokoli jiného je nepovedené čtení, ne „žádní agenti“.
+        if (!/no such table/i.test(err.message)) throw err;
         headers = [];
       }
       const getKv = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?');
       for (const header of headers) {
-        if (seen.get(header.composerId) === header.lastUpdatedAt && !store.get(`cursor:${header.composerId}`)?.running) continue;
+        // Vyřízené schválení nemusí posunout `lastUpdatedAt`; bez záhlaví v klíči by agent dál „čekal“.
+        const verze = `${header.lastUpdatedAt}:${header.value}`;
+        if (seen.get(header.composerId) === verze && !store.get(`cursor:${header.composerId}`)?.running) continue;
         const data = parse(getKv.get(`composerData:${header.composerId}`)?.value);
         const list = Array.isArray(data?.fullConversationHeadersOnly) ? data.fullConversationHeadersOnly.slice(-BUBBLES_MAX) : [];
         if (!list.length) {
-          seen.set(header.composerId, header.lastUpdatedAt);
+          seen.set(header.composerId, verze);
           continue;
         }
         const bubbles = list.map((h) => parse(getKv.get(`bubbleId:${header.composerId}:${h.bubbleId}`)?.value));
         const s = store.ensure({ connector: 'cursor', localId: header.composerId, provider: 'cursor', app: 'Cursor' });
         applyCursorComposer(s, { header, head: parse(header.value), data, bubbles, folder: await folderFor(header.workspaceId), now, dbChangedAt });
-        seen.set(header.composerId, header.lastUpdatedAt);
+        seen.set(header.composerId, verze);
         lastEventAt = now;
         store.commit(s, now);
       }
       error = '';
     } catch (err) {
+      signature = ''; // zkusí se znovu při další kontrole, i když se soubor nezmění
       error = ui('Databázi Cursoru se nepodařilo přečíst: {0}', clip(err.message, 120));
     } finally {
       try { db?.close(); } catch { /* už zavřeno */ }

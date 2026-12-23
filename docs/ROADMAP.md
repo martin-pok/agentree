@@ -6,7 +6,7 @@
 |---|---|
 | Stable (Latest) | v0.47.8, 20. 12. 2026 |
 | Preview | v0.47.11, 22. 12. 2026 |
-| Chystá se | v0.47.12 Preview: bez Tailscale |
+| Chystá se | v0.47.12 Preview: jedním klikem k agentovi, bez Tailscale |
 | Další cíl | [0.48.0 – plán s kritérii přijetí](PLAN-0.48.0.md) |
 | Chrome Web Store | veřejná 0.46.55, odloženo do chvíle, kdy vlastník založí přístupy (#172) |
 
@@ -87,7 +87,7 @@ Veřejná verze stále 0.46.55; nové obrázky a popis nejsou v obchodě. Upload
 
 ## Právě teď — 0.47.12 Preview, potom 0.48.0
 
-**Kandidát v0.47.12 Preview:** odstraněný Tailscale a rady k tunelům.
+**Kandidát v0.47.12 Preview:** klik v liště a na oznámení vede na agenta, výpadek ChatGPT, Gemini, Qwen a Copilota se hlásí jako nezjištěný stav, opravené stavy Cursoru, odstraněný Tailscale a rady k tunelům.
 
 **v0.47.11 Preview (zveřejněno 22. 12. 2026, build 51129798486 s auditem příloh):** živá změna nepřepočítává celý seznam (#401); lišta a rozšíření přiznají nezjištěný stav; stavy Qwen Code.
 

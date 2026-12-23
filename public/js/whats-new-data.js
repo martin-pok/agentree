@@ -4,14 +4,22 @@
 // rozhraní se ukazuje místo češtiny (public/js/whats-new.js).
 export const RELEASES = [
   {
-    version: '0.47.12', date: '2026-12-22', title: 'Jednodušší Nastavení, bez Tailscale',
+    version: '0.47.12', date: '2026-12-23', title: 'Jedním klikem k agentovi',
     items: [
+      'Klik na ikonu v liště otevře agenta, který na tebe čeká.',
+      'Klik na oznámení se neztratí, ani když se okno teprve načítá.',
+      'Když nejde zjistit stav ChatGPT, Gemini, Qwen nebo Copilota, Přehled to řekne.',
+      'Cursor: vyřízené schválení a zastavený běh mají správný stav.',
       'Z Nastavení zmizel Tailscale i rady k tunelům. Agenteeq je pro práci u počítače.',
       'Telefon ve stejné Wi-Fi spáruješ QR kódem jako dřív.',
     ],
     en: {
-      title: 'Simpler Settings, no Tailscale',
+      title: 'One click to your agent',
       items: [
+        'Clicking the menu bar or tray icon opens the agent that is waiting for you.',
+        'Clicking a notification works even while the window is still loading.',
+        'When ChatGPT, Gemini, Qwen or Copilot status can’t be read, Overview says so.',
+        'Cursor: handled approvals and stopped runs show the right status.',
         'Tailscale and the tunnel tips are gone from Settings. Agenteeq is made for work at your computer.',
         'You can still pair a phone on the same Wi-Fi with a QR code.',
       ],

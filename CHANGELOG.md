@@ -1,11 +1,16 @@
 # Changelog
 
-## 0.47.12 – 2026-12-22 · Bez Tailscale
+## 0.47.12 – 2026-12-23 · Jedním klikem k agentovi, bez Tailscale
 
 - **Tailscale je pryč z aplikace i z webu:** zmizel přepínač „Přístup přes Tailscale“ i karta „Mimo domov“ s radami k Cloudflare Tunnelu a ngroku, která bez něj nefungovala. Agenteeq je pro práci u počítače (rozhodnutí vlastníka).
 - **Telefon v domácí Wi-Fi funguje dál:** párování QR kódem a spárované telefony v domácí síti zůstávají. Telefony spárované jen přes Tailscale se po aktualizaci odpojí.
 - **Přísnější ochrana:** co přijde přes proxy nebo tunel na témž počítači, server vždy odmítne, i se spárovaným zařízením.
 - **Upozornění na telefon** se už nenabízejí: vyžadují HTTPS a to domácí síť nemá. Dříve zapnuté odběry jde v Nastavení vyzkoušet a vypnout.
+- **Klik na ikonu v liště** vede rovnou na agenta, který na tebe čeká. Čeká-li jich víc, otevře Přehled.
+- **Klik na oznámení se neztratí,** ani když se okno teprve načítá (Mac i Windows).
+- **Windows:** klik na agenta v rozšíření pro Chrome otevře jeho detail v aplikaci. Dřív se zahodil.
+- **Nezjištěný stav:** když Agenteeq nemůže přečíst aplikaci ChatGPT, Gemini CLI, Qwen Code nebo Copilota, Přehled, lišta i rozšíření to řeknou, místo aby tvrdily, že nikdo nepracuje.
+- **Cursor:** vyřízené schválení už nezůstává viset jako „čeká na tebe“, zastavený běh není „hotovo“ a po nepovedeném čtení databáze se to zkusí znovu.
 
 ## 0.47.11 – 2026-12-22 · Plynulejší seznam, poctivější lišta
 

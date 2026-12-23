@@ -33,7 +33,7 @@ test('Všechny místní zdroje: nečitelná složka = stav chyby s důvodem, ne 
   const codex = path.join(home, '.codex', 'sessions');
   const slozky = [claude, codex,
     path.join(home, '.gemini', 'tmp'), path.join(home, '.qwen', 'projects'), path.join(home, '.copilot', 'session-state'),
-    path.join(appSupportDir(home), 'Code', 'User', 'workspaceStorage')];
+    path.join(appSupportDir(home), 'Code', 'User', 'workspaceStorage'), path.join(appSupportDir(home), 'Cursor', 'User', 'globalStorage')];
   for (const d of slozky) {
     await fs.mkdir(d, { recursive: true });
     await fs.chmod(d, 0o000);
@@ -42,7 +42,7 @@ test('Všechny místní zdroje: nečitelná složka = stav chyby s důvodem, ne 
   const srv = await startTestServer({ AGENTEEQ_SOURCE_HOME: home });
   t.after(() => srv.close());
   const konektory = (await api(srv.url).get('/api/state')).body.connectors;
-  for (const id of ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'copilot-cli', 'vscode-copilot']) {
+  for (const id of ['claude-code', 'codex', 'gemini-cli', 'qwen-code', 'copilot-cli', 'vscode-copilot', 'cursor']) {
     const c = konektory.find((x) => x.id === id);
     assert.equal(c.state, 'error', `${id}: ${c.detail}`);
     assert.match(c.detail, /nejde přečíst/);

@@ -6,7 +6,7 @@
 
 ## Zdroj pravdy
 
-- **v0.47.12: kandidát.** Odstraněný Tailscale a rady k tunelům. Vydat po CI a auditu příloh.
+- **v0.47.12: kandidát.** Klik v liště a na oznámení vede na agenta, nezjištěný stav všech místních zdrojů, stavy Cursoru, odstraněný Tailscale a rady k tunelům. Vydat po CI a auditu příloh.
 - **v0.47.11: veřejné Preview od 22. 12. 2026.** Release build `51129798486` včetně nezávislého auditu příloh a publikace `51190366360` prošly. Plynulost seznamu (#401), nezjištěný stav v liště a rozšíření, stavy Qwen Code.
 - **v0.47.10: veřejné Preview od 22. 12. 2026.** Release build `51073862498` včetně nezávislého auditu příloh a publikace `51074880955` prošly. Správné okno běžícího agenta, licence konverzací, Codex Cloud, stavy Copilotu a Gemini CLI, jeden agent z více zdrojů, filtr podle účtu, plynulost seznamu (#444). Na skutečném Macu neověřeno: přepnutí na panel Terminálu a iTermu; Copilot ve VS Code na skutečné konverzaci.
 - **v0.47.9: veřejné Preview od 20. 12. 2026.** Release build `50625836524`, audit příloh `50651810734` a publikace `50655231438` prošly. Updater, náhled stažení a instalační skript přijmou balíček z původní i budoucí adresy repozitáře (#437).

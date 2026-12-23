@@ -6,14 +6,14 @@
 
 ### 1. Žádný běžící agent nechybí a stav je pravda
 - [x] Codex Cloud hlásí skutečný důvod, když seznam úloh není dostupný, a dokončenou úlohu jako hotovou (0.47.10).
-- [ ] Každý konektor má test pro všechny stavy: pracuje, čeká na tebe, hotovo, selhalo, limit, nezjištěno.
-- [ ] Zastaralý údaj je vždy označený časem; výpadek zdroje se nikdy neukáže jako „nic neběží“ (0.47.11: Přehled, lišta i rozšíření berou totéž z `coNevim`; zbývá ChatGPT a Gemini/Qwen).
+- [ ] Každý konektor má test pro všechny stavy, které jeho data nesou: pracuje, čeká na tebe, hotovo, selhalo, limit, nezjištěno (Cursor 0.47.12: `test/cursor-stavy.test.mjs`).
+- [x] Zastaralý údaj je vždy označený časem; výpadek zdroje se nikdy neukáže jako „nic neběží“ (0.47.11: Přehled, lišta i rozšíření berou totéž z `coNevim`; 0.47.12: i ChatGPT, Gemini, Qwen, Copilot a složka Cursoru).
 - [x] Tatáž konverzace viděná ze dvou zdrojů (místní, cloud, web) je v seznamu jednou.
 
 ### 2. Jedním klikem na správné místo
 - [x] Přepnutí do aplikace, ve které agent běží; v Terminálu a iTermu do panelu (0.47.10, Beta).
 - [ ] Přepnutí na panel potvrzené na skutečném Macu.
-- [ ] Upozornění, tray i rozšíření vedou na stejné místo jako tlačítko v detailu.
+- [x] Upozornění a ikona v liště vedou do detailu čekajícího agenta, rozšíření rovnou tam, kam tlačítko v detailu; stejně na Macu i na Windows (0.47.12, překlad ověřuje CI, klik na skutečném zařízení neověřen).
 - [ ] Windows: přepnutí do okna běžícího agenta, nebo pravdivé vysvětlení, proč to nejde.
 
 ### 3. Víc účtů bez míchání

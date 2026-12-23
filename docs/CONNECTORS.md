@@ -374,6 +374,7 @@ ve složce, o které Agenteeq neví. Proto:
 
 - **Zdroj:** `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` (SQLite, pouze čtení přes `node:sqlite`, Node ≥ 22.13). Dotaz běží při změně `state.vscdb` nebo `state.vscdb-wal` (sledování souboru, `watchExactFile`) a jako pojistka každou 1 s, jen když se podpis souboru/WAL změnil. Průchody jdou za sebou, nikdy souběžně. Dřív jen kontrola po 3 s – nový agent se ukázal až za ~3 s, teď v řádu desítek až stovek ms.
 - **Použitá data:** tabulka `composerHeaders` (`composerId`, `workspaceId`, `lastUpdatedAt`, `isSubagent`, `value.hasBlockingPendingActions`), `cursorDiskKV` klíče `composerData:<id>` (`generatingBubbleIds`, `status`, `todos`, `modelConfig.modelName`, `fullConversationHeadersOnly`) a `bubbleId:<composer>:<bubble>` (`type` 1 = uživatel, 2 = agent, `text`, `toolFormerData.name/status`, `tokenCount`). Složka projektu z `workspaceStorage/<workspaceId>/workspace.json`.
+- **Stavy:** `status: generating` nebo neprázdné `generatingBubbleIds` = pracuje, `hasBlockingPendingActions` = čeká na tebe, `status: aborted` = přerušeno (🧪 význam odvozený z názvu, na skutečném Cursoru neověřený). Limit ani selhání Cursor do těchto dat nezapisuje způsobem, který by šel ověřit, proto je Agenteeq nehlásí. Nepovedené čtení databáze se hlásí jako chyba a zkouší se znovu.
 - **Ověření:** struktura potvrzena na vývojovém Macu (verze Cursoru z dubna 2026), ale bez agentů v posledních 30 dnech.
 
 ### GitHub Copilot ve VS Code – `src/connectors/copilot.js` 🧪
