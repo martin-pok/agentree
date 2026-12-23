@@ -208,7 +208,7 @@ ve složce, o které Agenteeq neví. Proto:
   selhal; na Windows se složka procesu nečte, takže tam pravidlo nepůsobí), když proces ve složce nebyl
   během tahu nikdy vidět (jiná složka, worktree, Agenteeq spuštěný až po pádu) a u procesu běhu
   spuštěného z Agenteeq (ten eviduje `src/runs.js`). Claude Desktop → Code se neposuzuje. Totéž platí
-  pro Codex CLI („Codex CLI“, „Codex · na pozadí“), ne pro aplikaci Codex a VS Code. Ověřeno testy
+  pro Codex CLI („Codex CLI“, „Codex · na pozadí“), Gemini CLI, Qwen Code a Copilot CLI (ty 🧪), ne pro aplikaci Codex a VS Code. Ověřeno testy
   se skutečným procesem na Linuxu (`test/konec-procesu.test.mjs`); 🧪 na skutečném Macu zatím
   neověřeno (složku procesu tam zjišťuje lsof, stejně jako pro pojistku proti přehlédnutému agentovi).
 
@@ -399,6 +399,7 @@ ne odhadnutý. Hlídá ho `test/gemini-qwen.test.mjs`.
   První řádek jsou metadata (`sessionId`, `projectHash`, `startTime`), pak zprávy s `id`; tentýž `id`
   znovu = novější verze téže zprávy (tokeny se dopisují až po dokončení), platí poslední. `$set.messages`
   nahradí historii, `$rewindTo` ji zkrátí. Pomocní agenti leží v `chats/<rodič>/*.jsonl` a patří pod rodiče.
+- **Dlouhý příkaz (Gemini CLI, Qwen Code, Copilot CLI):** běžící nástroj nic nezapisuje, proto se mu věří 15 minut od posledního zápisu; jinak 2 minuty (Copilot CLI 3). Potom je stav „Delší dobu bez aktivity“, nikdy „Hotovo“ – to platí i pro Copilot ve VS Code. Ukončený program pozná dřív výpis procesů (`src/konec-procesu.js`), když má konverzace známou složku. 🧪 na skutečných nástrojích neověřeno.
 - **Qwen Code – stavy:** konec tahu určuje záznam `turn_result` (`completed`, `cancelled`, `error`), pokud ho verze píše; jinak se stav odvozuje z poslední zprávy.
 - **Gemini CLI – stavy:** hotovo je až po odpovědi bez `toolCalls` (výsledek nástroje se připíše k téže zprávě a další odpověď je nová). `error` uprostřed tahu = selhalo, samé `cancelled` nástroje = přerušeno, `info` a `warning` stav nemění. Vyčerpaný limit se od jiné chyby odlišit nedá.
 - **Gemini CLI – tokeny:** vstup = `input − cached + tool`, výstup = `output + thoughts`, cache zvlášť.

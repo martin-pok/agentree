@@ -12,6 +12,7 @@
 - **Nezjištěný stav:** když Agenteeq nemůže přečíst aplikaci ChatGPT, Gemini CLI, Qwen Code nebo Copilota, Přehled, lišta i rozšíření to řeknou, místo aby tvrdily, že nikdo nepracuje.
 - **Přehled a Agenti jsou plynulejší:** při živé události se roboti nekreslí znovu a nezačínají pohyb od začátku.
 - **Windows:** čekající agent řekne, kde odpovědět, místo aby nabídl jen otevření složky.
+- **Gemini CLI, Qwen Code a Copilot:** agent uprostřed dlouhého příkazu už nespadne po 2 minutách do „Hotovo“. V příkazové řádce pracuje, dokud příkaz běží (nejdéle 15 minut bez zápisu), a ukončený program se pozná z výpisu procesů.
 - **Cursor:** vyřízené schválení už nezůstává viset jako „čeká na tebe“, zastavený běh není „hotovo“ a po nepovedeném čtení databáze se to zkusí znovu.
 
 ## 0.47.11 – 2026-12-22 · Plynulejší seznam, poctivější lišta

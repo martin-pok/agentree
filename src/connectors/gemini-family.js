@@ -46,7 +46,12 @@ export function geminiTokens({ input = 0, output = 0, cached = 0, thoughts = 0, 
   return { input: Math.max(0, n(input) - n(cached)) + n(tool), output: n(output) + n(thoughts), cacheRead: n(cached) };
 }
 
-export function applyGeminiChat(s, j, mtimeMs, now = Date.now()) {
+// Nástroj, který právě běží, nic nezapisuje: sestavení nebo testy trvají i mnoho minut. Stejná mez
+// jako u Codexu; ukončený program pozná dřív src/konec-procesu.js.
+const NASTROJ_MAX = 15 * MIN;
+const BEZI_NASTROJ = new Set(['validating', 'scheduled', 'executing']);
+
+export function applyGeminiChat(s, j, mtimeMs) {
   resetTokens(s);
   s.turns = 0;
   s.startedAt = 0;
@@ -96,8 +101,11 @@ export function applyGeminiChat(s, j, mtimeMs, now = Date.now()) {
   // Chyba je selhání, jen když ukončila rozdělaný tah; neznámý příkaz po hotové odpovědi jím není.
   const chyba = nedokonceno ? messages.slice(i + 1).findLast((m) => roleOf(m) === 'error') : null;
   const at = last ? toTs(last.timestamp) || mtimeMs : 0;
-  s.staleMs = 2 * MIN;
-  s.running = nedokonceno && !chyba && now - mtimeMs < 2 * MIN;
+  // Nedokončený tah zůstává nedokončený, ať je záznam jakkoli starý: jak dlouho se mu věří, že ještě
+  // běží, hlídá `staleMs` v deriveStatus. Dřív tu běh po 2 minutách vypršel a agent uprostřed
+  // dlouhého příkazu se při dalším čtení ukázal jako „Hotovo“.
+  s.staleMs = stavy.some((x) => BEZI_NASTROJ.has(x)) ? NASTROJ_MAX : 2 * MIN;
+  s.running = nedokonceno && !chyba;
   s.runningAt = mtimeMs;
   s.turnStartedAt = s.running ? at : 0;
   s.prerusenoAt = zruseno ? at : 0;
@@ -147,7 +155,7 @@ export function parseGeminiJsonl(text) {
 // Qwen Code: jeden záznam na řádek. Odpověď s tokeny se zapisuje jednou. Relace rozvětvená
 // příkazem /branch si ale kopíruje zprávy rodiče doslova – poznají se podle `forkedFrom`
 // a do tokenů se nepočítají (spotřebovala je relace, ze které pocházejí).
-export function applyQwenJsonl(s, text, mtimeMs, now = Date.now()) {
+export function applyQwenJsonl(s, text, mtimeMs) {
   resetTokens(s);
   s.turns = 0;
   s.startedAt = 0;
@@ -199,10 +207,10 @@ export function applyQwenJsonl(s, text, mtimeMs, now = Date.now()) {
     }
   }
   // Pracuje, když poslední slovo patří uživateli nebo výsledku nástroje, případně když model
-  // právě volá nástroj – a soubor se změnil v posledních dvou minutách.
+  // právě volá nástroj. Jak dlouho bez zápisu se tomu věří, určuje `staleMs` (viz applyGeminiChat).
   const volaNastroj = posledni?.type === 'assistant' && (posledni.message?.parts || []).some((p) => p?.functionCall);
-  s.staleMs = 2 * MIN;
-  s.running = Boolean(posledni) && (posledni.type === 'user' || posledni.type === 'tool_result' || volaNastroj) && !vysledek && now - mtimeMs < 2 * MIN;
+  s.staleMs = volaNastroj ? NASTROJ_MAX : 2 * MIN;
+  s.running = Boolean(posledni) && (posledni.type === 'user' || posledni.type === 'tool_result' || volaNastroj) && !vysledek;
   s.runningAt = mtimeMs;
   s.turnStartedAt = s.running ? toTs(posledni.timestamp) || mtimeMs : 0;
   s.prerusenoAt = vysledek?.state === 'cancelled' ? vysledek.at : 0;
