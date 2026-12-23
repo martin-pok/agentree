@@ -23,7 +23,7 @@
 
 ### 4. Plynulost
 - [x] Živá událost rozebírá jen změněné řádky (0.47.10, #401).
-- [ ] 40 agentů a změna každou vteřinu: žádná úloha hlavního vlákna nad 100 ms při 4× zpomaleném procesoru (22. 12. 2026: 227–257 ms v 0.47.10, 165–189 ms v 0.47.11).
+- [ ] 40 agentů a změna každou vteřinu: žádná úloha hlavního vlákna nad 100 ms při 4× zpomaleném procesoru (22. 12. 2026: 227–257 ms v 0.47.10, 165–189 ms v 0.47.11). 23. 12. 2026, tři verze střídavě ve stejných podmínkách: bez překreslování robotů klesl součet dlouhých úloh při změně 25 agentů naráz o 42 % na Agentech a o 55 % na Přehledu, při změně jednoho o 7 % a 29 %. Cíl splněný není (nejdelší úloha 160–230 ms); zbytek je rozvržení mřížky při přesunu karet.
 
 ### 5. Bezpečnost
 - [x] Audit místního serveru, vzdáleného přístupu, tunelů, aktualizací a párování rozšíření (22. 12. 2026, čtením kódu): žádná díra, jeden drobný nález s opravou a testem (párovací kód s diakritikou končil chybou 500 místo 401).
