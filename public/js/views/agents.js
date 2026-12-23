@@ -184,7 +184,7 @@ function appCell(s) {
   return `<span class="cell-app" title="${esc(popis)}"><span class="cell-logo">${glyph(s)}</span><span class="sr-only">${esc(s.app)}</span>${modelCell(s)}</span>`;
 }
 
-function rowHtml(s) {
+function rowHtml(s, kresba) {
   let sub;
   // Tečka a text jsou jeden prvek: v kartě se podpis zalamuje a samostatná tečka by zůstala
   // viset za čipem projektu, zatímco text by odjel na další řádek.
@@ -215,7 +215,7 @@ function rowHtml(s) {
   }
   const env = envOf(s);
   return `<a class="row" href="${agentHref(s.id)}" data-session-drag="${esc(s.id)}" data-key="${esc(s.id)}">
-    <span class="icon-tile agent-robot-tile">${agentRobot(s)}<span class="agent-jmeno">${esc(jmenoAgenta(s))}</span><i class="status-dot status-${esc(s.status)}"></i><span class="env-badge" title="${esc(env.label)}">${env.icon}<span class="sr-only">${env.label}</span></span></span>${cells}${ICON.chev}
+    <span class="icon-tile agent-robot-tile">${kresba}<span class="agent-jmeno">${esc(jmenoAgenta(s))}</span><i class="status-dot status-${esc(s.status)}"></i><span class="env-badge" title="${esc(env.label)}">${env.icon}<span class="sr-only">${env.label}</span></span></span>${cells}${ICON.chev}
   </a>`;
 }
 
@@ -462,7 +462,7 @@ function update() {
     // (35–53 ms na dávku u 140 agentů). V režimu výběru jsou řádky bez robota a mřížka se vypíná.
     table?.classList.toggle('table--roboti', radky.some((s) => !(f.selecting && !s.proces)));
     const hlava = `<div class="row row-head" aria-hidden="true"><span></span><span>${tr('Agent')}</span><span>${tr('Aplikace a model')}</span><span>${tr('Stav')}</span><span class="cell-num">${tr('Tokeny')}</span><span class="cell-time">${tr('Aktivita')}</span><span></span></div>`;
-    const seznam = radky.map((s) => [s.id, rowHtml(s)]);
+    const seznam = radky.map((s) => { const kresba = agentRobot(s); return [s.id, rowHtml(s, kresba), kresba]; });
     zivy(el, 'table', hlava + seznam.map(([, html]) => html).join(''), { pred: hlava, seznam });
     if (list.length > v.limit && !v.ceka) naplanujDavku(el);
     else if (list.length <= v.limit) v.limit = Infinity;

@@ -269,13 +269,8 @@ export function parovaciAdresa(zakladni, kod) {
   return `${String(zakladni).replace(/\/+$/, '')}/?p=${cislo}`;
 }
 
-/** Kudy se telefon k tomuhle počítači opravdu dostane: jen cesty, které jsou zapnuté a na kterých
-    listener skutečně naslouchá. Zapnutý přepínač s listenerem, který se nespustil (obsazený port,
-    žádná Wi‑Fi), sem nepatří – QR by vedl do prázdna. Prázdný seznam = poctivé „teď nikudy“. */
-export function cileParovani(lan) {
-  const out = [];
-  if (lan?.enabled && lan.listening && lan.url) out.push({ id: 'lan', url: lan.url });
-  const t = lan?.tailscale;
-  if (t?.enabled && t.listening && t.url) out.push({ id: 'tailscale', url: t.url });
-  return out.filter((c) => !jeSmycka(c.url));
+/** Kam se telefon opravdu připojí: adresa v domácí síti, jen když je přístup zapnutý a listener
+    skutečně naslouchá. Jinak (obsazený port, žádná Wi‑Fi) null – QR by vedl do prázdna. */
+export function cilParovani(lan) {
+  return lan?.enabled && lan.listening && lan.url && !jeSmycka(lan.url) ? { url: lan.url } : null;
 }

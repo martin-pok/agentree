@@ -13,7 +13,7 @@ const NOBODY = 65534;
 
 // Soubor → název testu, který se pod rootem přeskočí.
 const POD_ROOTEM_PRESKOCENE = {
-  'necitelna-slozka.test.mjs': 'Claude Code a Codex: nečitelná složka = stav chyby s důvodem, ne „zatím bez konverzací“',
+  'necitelna-slozka.test.mjs': 'Všechny místní zdroje: nečitelná složka = stav chyby s důvodem, ne „zatím bez konverzací“',
   'resilience.test.mjs': 'uložení nastavení, které na disku selže, se nehlásí jako úspěch',
   'security-hardening.test.mjs': 'reliability: a permission problem is not masked as corruption',
 };

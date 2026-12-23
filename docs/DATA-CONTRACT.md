@@ -25,7 +25,7 @@ Server: `http://127.0.0.1:4620`. Všechny odpovědi JSON (UTF-8). Chyby: `{ "err
 | POST | `/api/ingest/web` | Data z rozšíření (token instalace + její `Origin`) → `{ ok, id }`; 401 = rozšíření spárovat znovu |
 | POST | `/api/extension/handoff` | `{ site }` (token instalace + `Origin`) → `{ prompt: string \| null, prefilled? }`; zadání jen jednou a jen pro danou službu |
 | POST | `/api/extension/hello` | `{ version? }` (token instalace + `Origin`) → stav rozšíření |
-| POST | `/api/extension/focus-agent` | Spárovaný **lokální** Chrome popup (per-installation token + ověřený `Origin`; žádný LAN/Tailscale ani content script) → `{ id }` pouze pro právě viditelný existující agent z extension přehledu (`rozhodnuti`, `pracuji` nebo `nedavne`) → `{ ok, focused }` a jednosměrná událost do existujícího nativního macOS WKWebView. Nevrací klíč, text ani adresu přepisu; žádný proces se nespouští. `401` při chybě tokenu, `403` mimo hostitele, `404/422` neplatný či skrytý agent, `409` bez macOS desktopu. |
+| POST | `/api/extension/focus-agent` | Spárovaný **lokální** Chrome popup (per-installation token + ověřený `Origin`; žádný LAN ani content script) → `{ id }` pouze pro právě viditelný existující agent z extension přehledu (`rozhodnuti`, `pracuji` nebo `nedavne`) → `{ ok, focused }` a jednosměrná událost do existujícího nativního macOS WKWebView. Nevrací klíč, text ani adresu přepisu; žádný proces se nespouští. `401` při chybě tokenu, `403` mimo hostitele, `404/422` neplatný či skrytý agent, `409` bez macOS desktopu. |
 | POST | `/api/extension/open-app` | Jen z lokálního spárovaného Chrome popupu (token instalace + ověřený `Origin`). Požádá již běžící nativní obal o zobrazení existujícího okna Přehledu; v prohlížeči nikdy neotevře technickou adresu serveru a nepředává klíč, obsah ani cestu. `401` při chybě tokenu, `403` mimo hostitele, `409` bez běžícího nativního obalu. |
 | POST | `/api/extension/prehled` | Párované Chrome rozšíření (token instalace + `Origin`) → `{ zdravi: { stav, veta, pracuje, cekaNaTebe, selhalo, limit, procesyNevim: boolean }, rozhodnuti: Agent[], pracuji: Agent[], nedavne: { id, title, app, status, at }[] }`. Čísla odpovídají viditelným agentům na hlavní obrazovce: podřízené vlákno s existujícím rodičem se nezapočítává zvlášť, u opakované plánované úlohy se bere poslední běh; archivované záznamy se v živém souhrnu nezobrazují. `procesyNevim` informuje o neúplném výpisu procesů i při současně známé chybě nebo rozhodnutí, bez přenosu procesních metadat. Max. 4 položky v `rozhodnuti` a `pracuji`. `nedavne` = nejvýš 8 nejnovějších viditelných nearchivovaných konverzací napříč nástroji, které nejsou v `rozhodnuti` ani `pracuji` (i rozhodnutí a pracující nad limit čtyř); jen titulek (≤ 120 znaků), nástroj (≤ 40), stav z `deriveStatus` a čas. **Žádné přepisy, cesty ani důvody.** |
 | POST | `/api/extension/obchod` | Jen z tohoto Macu → `{ ok, prohlizec, dry? }`; otevře stránku rozšíření v Chrome Web Store v prohlížeči, který rozšíření umí. 409 dokud adresa obchodu v `public/js/obchod.js` není, 422 když se prohlížeč nepodařilo otevřít |
@@ -57,19 +57,17 @@ Server: `http://127.0.0.1:4620`. Všechny odpovědi JSON (UTF-8). Chyby: `{ "err
 | POST | `/api/connectors/rescan` | `{ connectors }` |
 | GET | `/api/lan` | `LanStatus`; jinam než na tento Mac bez `pin` a `devices` |
 
-> **„Jen z tohoto Macu“** znamená obojí zároveň: spojení po smyčce **a** hlavička `Host` rovná `127.0.0.1`/`localhost`, **a** žádné hlavičky od reverzní proxy (`X-Forwarded-*`, `Forwarded`, `Tailscale-User-*`). Samotná adresa protistrany nestačí – `tailscale serve` se na server obrací z `127.0.0.1` za cizí zařízení. Viz `docs/SECURITY.md`.
+> **„Jen z tohoto Macu“** znamená obojí zároveň: spojení po smyčce **a** hlavička `Host` rovná `127.0.0.1`/`localhost`, **a** žádné hlavičky od reverzní proxy (`X-Forwarded-*`, `Forwarded`, `Tailscale-User-*`). Samotná adresa protistrany nestačí – proxy nebo tunel na témž počítači se na server obrací z `127.0.0.1` za cizí zařízení; takový požadavek dostane vždy 403. Viz `docs/SECURITY.md`.
 
 | POST | `/api/lan/enable` \| `disable` | Přístup z domácí sítě → `{ lan: LanStatus }`; jen z tohoto Macu (403, viz níž), 422 bez privátní adresy, 502 když listener nelze otevřít |
-| POST | `/api/tailscale/enable` \| `disable` | Přístup z vlastní sítě Tailscale → `{ lan: LanStatus }`; jen z tohoto Macu (403 – loopback **a** `Host: 127.0.0.1`/`localhost`, bez stop po proxy), 422 když Tailscale neběží nebo Mac ještě nemá adresu v tailnetu, 502 když listener nelze otevřít |
-| POST | `/api/lan/pin` | `{ pin: { code, expiresAt } }`; jen z `127.0.0.1` (403), 409 s vypnutými oběma cestami |
-| POST | `/api/lan/pair` | `{ pin, label? }` → token do `HttpOnly` cookie; 401 chybný kód, 410 vypršel nebo už jednou použitý (jiná hláška pro každý případ), 429 po pěti pokusech. QR v Nastavení nese `http(s)://<adresa v síti>:<port>/?p=<kód>`, nikdy adresu na smyčce; klient `p` z adresy smaže hned při startu |
+| POST | `/api/lan/pin` | `{ pin: { code, expiresAt } }`; jen z `127.0.0.1` (403), 409 s vypnutým přístupem |
+| POST | `/api/lan/pair` | `{ pin, label? }` → token do `HttpOnly` cookie; 401 chybný kód, 410 vypršel nebo už jednou použitý (jiná hláška pro každý případ), 429 po pěti pokusech. QR v Nastavení nese `http://<adresa v síti>:<port>/?p=<kód>`, nikdy adresu na smyčce; klient `p` z adresy smaže hned při startu |
 | DELETE | `/api/lan/devices/:id` | `{ lan: LanStatus }`; jen z `127.0.0.1` (403), 404 neznámé zařízení |
 | POST | `/api/pomocnik` | `{ dotaz }` → `{ zamer: 'hledat' \| 'jak', rozbor: { slova, vzory, aplikace, okno }, veta, vysledky: [{ sessionId, nazev, app, slozka, zacatek, konec, ukazka, pokracovat, shoda }], prohledano, nedokonceno, lokalne: { text, model } \| null, modelMimoPocitac }`; `vzory` = zdroje RegExp pro text bez diakritiky (skupina 1 = shoda) ke zvýraznění v ukázce, `modelMimoPocitac` = formulace odmítnutá, protože `AGENTEEQ_OLLAMA_URL` nevede na loopback; 400 prázdný dotaz. Z telefonu jen konverzace z přehledu, bez `ukazka` a `pokracovat` (`src/pomocnik.js`) |
 | GET | `/api/push` | `{ publicKey /* VAPID, base64url */, odbery: [{ id, nazev, zarizeni, vytvoreno, naposledyOk, chyba }] }`; telefon dostane jen své odběry. Adresa odběru ani klíče telefonu se nevrací nikdy |
 | POST | `/api/push/subscribe` | `{ subscription /* PushSubscription.toJSON() */ }` → `{ ok, odber }`; jen spárovaný telefon (z Macu 409), 422 adresa mimo známé push služby nebo neplatné klíče |
 | POST | `/api/push/unsubscribe` | `{ id }` nebo `{ endpoint }` → jako `GET /api/push`; telefon jen vlastní odběr (404 cizí) |
 | POST | `/api/push/test` | Zkušební zpráva → `{ odeslano, chyby, ...GET /api/push }`; z telefonu jen na něj, 409 bez odběru |
-| POST | `/api/remote/detect` | `{ tunnels: { at, list: Tunnel[], advice } }`; jen z `127.0.0.1` (403) |
 | POST | `/api/nastroje/:id/(pridat\|ignorovat\|rozumim\|odebrat)` | Rozhodnutí o zachyceném nástroji (`src/detekce.js`) → `Detekce`; 404 neznámý nástroj nebo akce. Jen z tohoto počítače (`src/remote-scope.js`), telefon smí jen číst |
 | POST | `/api/ui/pritomnost` | `{ videt: boolean }` → `{ ok }`. Okno rozhraní hlásí, že je vidět; detekce pak neposílá oznámení systému. Platí 45 s. Jen z tohoto počítače |
 | GET | `/api/projects` | `{ projects: ProjectsPayload }` |
@@ -330,25 +328,8 @@ interface LanStatus {
   enabled: boolean; listening: boolean; error: string; port: number;
   addresses: string[]; // privátní adresy Macu v domácí síti (10/8, 172.16/12, 192.168/16)
   url: string;
-  tailscale: {
-    enabled: boolean;      // přepínač „Přístup přes Tailscale"
-    available: boolean;    // Mac má adresu v tailnetu, takže je co zapnout
-    listening: boolean;    // listener na té adrese skutečně běží
-    error: string;
-    addresses: string[];   // jen IPv4 z rozsahu 100.64.0.0/10
-    name: string;          // jméno v MagicDNS, prázdné když ho tailnet nemá
-    url: string;           // adresa pro telefon: jméno má přednost před adresou
-  };
   pin: { code: string; expiresAt: number } | null; // jen na Macu
   devices: { id: string; label: string; at: number }[]; // jen na Macu
-}
-
-interface Tunnel {
-  id: 'tailscale' | 'cloudflared' | 'ngrok'; name: string; installed: boolean; running: boolean;
-  url: string; remoteUrl: string; kind: 'privatni-sit' | 'verejny-tunel'; security: string; hint: string;
-  // jen u tailscale:
-  dnsName?: string; ips?: string[]; tailnet?: string;
-  serve?: { running: boolean; unknown: boolean; url?: string }; // HTTPS přes „tailscale serve"; unknown = nezjištěno
 }
 
 interface LaunchRequest { agent: string; mode: LaunchMode; prompt: string /* max 20 000 */; cwd?: string; projectId?: string; permission?: 'plan' | 'acceptEdits'; sandbox?: 'read-only' | 'workspace-write'; model?: string }

@@ -352,7 +352,7 @@ async function zkontrolujPlynulost(browser, engine) {
       window.__qaRozbor = [];
       const vlastnost = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
       Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', { configurable: true, get: vlastnost.get, set(html) {
-        if (html.includes('row-head')) window.__qaRozbor.push((html.match(/data-key=/g) || []).length - (html.match(/data-beze-zmeny/g) || []).length);
+        if (html.includes('row-head')) window.__qaRozbor.push((html.match(/data-key=/g) || []).length - (html.match(/data-key="[^"]*" data-beze-zmeny/g) || []).length);
         vlastnost.set.call(this, html);
       } });
       new MutationObserver((ms) => { for (const m of ms) window.__qaMut += m.addedNodes.length + m.removedNodes.length; })
@@ -367,6 +367,18 @@ async function zkontrolujPlynulost(browser, engine) {
     const rozbor = await p.evaluate(() => window.__qaRozbor);
     mereni.rozebranychRadku = Math.max(...rozbor);
     assert.ok(rozbor.length >= 3 && mereni.rozebranychRadku <= 3, `${engine}: živá událost znovu rozebrala ${mereni.rozebranychRadku} řádků ze 140 (má jen změněné)`);
+    // Změna textu nesmí překreslit robota: zůstane tentýž uzel (jinak začne pohyb od začátku) a právě
+    // jeden. Totéž pro karty v pásu na Přehledu, kam robota, jméno a model doplňuje home-studio.js.
+    const robotiZustali = async (karta, id, text) => {
+      await p.waitForFunction(([k, i]) => document.querySelector(`${k}[data-key="${i}"] .robot`), [karta, id], { timeout: 5000 });
+      await p.evaluate(([k, i]) => { document.querySelector(`${k}[data-key="${i}"] .robot`).__qaRobot = 1; }, [karta, id]);
+      const s = radky.find((x) => x.id === id);
+      s.title = text; s.lastAt = Date.now(); store.commit(s);
+      await p.waitForFunction(([k, i, t]) => document.querySelector(`${k}[data-key="${i}"]`)?.textContent.includes(t), [karta, id, text], { timeout: 3000 });
+      const v = await p.evaluate(([k, i]) => { const li = document.querySelector(`${k}[data-key="${i}"]`); const q = (x) => li.querySelectorAll(x).length; return { tentyz: li.querySelector('.robot')?.__qaRobot === 1, robotu: q('.robot'), jmen: q('.agent-jmeno, .studio-jmeno'), modelu: q('.studio-model'), zastupek: q('[data-beze-zmeny]') }; }, [karta, id]);
+      assert.deepEqual(v, { tentyz: true, robotu: 1, jmen: 1, modelu: karta.includes('pb-agents') ? 1 : 0, zastupek: 0 }, `${engine}: živá událost překreslila robota v ${karta}`);
+    };
+    await robotiZustali('[data-region="table"] ', radky[62].id, 'QA robot zůstal');
     const poradi = await p.evaluate(() => { const t = document.querySelector('[data-region="table"]'); return { zastupky: t.querySelectorAll('[data-beze-zmeny]').length, radku: t.querySelectorAll('[data-key]').length, ruznych: new Set([...t.querySelectorAll('[data-key]')].map((n) => n.dataset.key)).size }; });
     assert.deepEqual(poradi, { zastupky: 0, radku: 140, ruznych: 140 }, `${engine}: sloučení nechalo zástupku nebo ztratilo řádek`);
     await p.waitForTimeout(600);
@@ -465,6 +477,10 @@ async function zkontrolujPlynulost(browser, engine) {
       assert.ok(mereni.unik.posluchacu <= 2, `${engine}: návštěvy Projektů přidávají posluchače (${JSON.stringify(mereni.unik)})`);
       assert.ok(mereni.unik.uzlu <= 300, `${engine}: návštěvy Projektů nechávají v paměti uzly (${JSON.stringify(mereni.unik)})`);
     }
+    Object.assign(radky[62], { running: true, runningAt: Date.now(), lastAt: Date.now(), staleMs: 6e5 });
+    store.commit(radky[62]);
+    await p.click('.nav [data-nav="prehled"]');
+    await robotiZustali('.pb-agents ', radky[62].id, 'QA robot v pásu zůstal');
     assert.deepEqual(chyby, [], `${engine}: chyby skriptu při měření plynulosti`);
   } finally {
     await ctx.close();

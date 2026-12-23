@@ -1,6 +1,6 @@
 # Bezpečnost a soukromí
 
-Autorizace SSE se kontroluje před každou událostí i heartbeat. Odebrání zařízení zavře jeho stávající stream okamžitě. Vypnutí Tailscale odmítne také vzdálený požadavek přes loopback proxy, i když domácí síť zůstane zapnutá. Ověřená Tailscale IP musí být současně na místním rozhraní a v identitě hlášené Tailscale; samotný CGNAT rozsah nestačí.
+Autorizace SSE se kontroluje před každou událostí i heartbeat. Odebrání zařízení zavře jeho stávající stream okamžitě. Vzdálený požadavek přes proxy nebo tunel na témž počítači server odmítne vždy.
 
 Agenteeq čte velmi citlivá data: přepisy práce s AI (kód, klientské informace, prompty). Bezpečnost je proto součást produktu, ne doplněk.
 
@@ -12,7 +12,7 @@ Seznam dovedností čte pouze soubory `SKILL.md` z předem určených uživatels
 
 | Hrozba | Opatření | Kde |
 |---|---|---|
-| Přístup z jiného počítače v síti | Server poslouchá jen na `127.0.0.1`; další adresa vznikne výhradně po výslovném zapnutí uživatelem (domácí síť nebo Tailscale) a i pak jen se spárovaným zařízením | `bin/agenteeq.mjs`, `src/config.js`, `src/lan.js` |
+| Přístup z jiného počítače v síti | Server poslouchá jen na `127.0.0.1`; další adresa vznikne výhradně po výslovném zapnutí uživatelem (jen domácí síť) a i pak jen se spárovaným zařízením | `bin/agenteeq.mjs`, `src/config.js`, `src/lan.js` |
 | Škodlivý web čte data přes DNS rebinding | Odmítnutí požadavků s jiným `Host` než `127.0.0.1`/`localhost` a než vlastní zapnuté adresy (`lan.hosts()`) | `src/http.js#handle` |
 | Škodlivý web mění data (CSRF) | Mutace vyžadují `X-Agenteeq: 1` (vynutí CORS preflight, který server nepovolí) + kontrola `Origin` | `src/http.js#guardMutation` |
 | Podvržené události hooků | Náhodný 48znakový token hooků, porovnání v konstantním čase. Rozšíření ho nedostane a pro jeho cesty neplatí. V příkazu hooku (viditelném v `ps`) ani v `~/.claude/settings.json` není: curl ho čte ze souboru `~/.agenteeq/claude-hooky-hlavicky` s právy 0600 | `src/http.js#tokenOk`, `src/datastore.js`, `src/hooks-installer.js` |
@@ -303,7 +303,7 @@ Po zapnutí (jen z Macu, `POST /api/lan/enable`):
 - Token: 32 náhodných bajtů, cookie `HttpOnly; SameSite=Lax; Max-Age=90 dní`. V `data.json` je jen `sha256` hash – ze zálohy dat se přihlásit nedá. Nejvýš 10 zařízení.
 - Z telefonu nelze: vytvořit PIN, zapnout/vypnout přístup, odpárovat zařízení, zjistit seznam zařízení (filtruje se i v `/api/state`).
 - Z telefonu nejde číst celý přepis konverzace ani výstup agentů na pozadí (od 5. 10. 2026): `/api/sessions/:id` vrátí jen souhrn (stav, název, poslední zadání, aktivita, tokeny), `/api/sessions/:id/transcript` a `/api/runs/:id/log` odpoví 403 a událost SSE `transcript` se telefonu neposílá (`src/remote-scope.js`, `test/vzdaleny-prepis.test.mjs`).
-- Vypnutí zavře listener a smaže všechna zařízení – pokud zároveň není zapnutá druhá cesta (Tailscale).
+- Vypnutí zavře listener a smaže všechna zařízení.
 - Zápisy dál procházejí ochranou proti CSRF (`X-Agenteeq` + kontrola `Origin`, do níž se přidají jen vlastní privátní adresy).
 
 ## Pomocník (od 0.42.0)
@@ -315,7 +315,7 @@ Po zapnutí (jen z Macu, `POST /api/lan/enable`):
 
 ## Upozornění na telefon (od 0.40.0)
 
-Web Push bez serveru Agenteeq (`src/webpush.js`, `src/push.js`). Výchozí stav: žádný odběr.
+Web Push bez serveru Agenteeq (`src/webpush.js`, `src/push.js`). Výchozí stav: žádný odběr. Od 0.47.12 nejde nový odběr zapnout: prohlížeče ho dovolí jen přes HTTPS a přístup z domácí sítě ho nemá.
 
 - Odběr zapíná jen **spárovaný telefon** (`POST /api/push/subscribe` s tokenem zařízení); z Macu 409. Odběr nese id zařízení a s odpárováním zaniká. Telefon vidí, zkouší a ruší jen svůj odběr (`src/remote-scope.js` povoluje jen tyto tři zápisy).
 - **Kam smí Mac posílat:** jen `https://` bez vlastního portu na známé push služby (`*.push.apple.com`, `fcm.googleapis.com`, `android.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`). Ukradený token tak nedokáže z Macu posílat požadavky do domácí sítě ani jinam (SSRF). Kontroluje se při přihlášení i při každém odeslání.
@@ -324,77 +324,27 @@ Web Push bez serveru Agenteeq (`src/webpush.js`, `src/push.js`). Výchozí stav:
 - Push služba, která odběr nezná (404/410), ho zruší; jiná chyba se uloží k odběru a ukáže v Nastavení. Selhání se nehlásí jako doručení.
 - Neověřeno na skutečném zařízení (Beta, `docs/CONNECTORS.md`).
 
-## Přístup přes Tailscale (od 15. 9. 2026)
-
-Druhá, nezávislá cesta ke stejným datům – pro situace mimo domácí síť. Výchozí stav: **vypnuto**
-(`settings.tailscaleAccess`), zapíná se jen z Macu (`POST /api/tailscale/enable`).
-
-Platí **beze změny všechno z předchozí kapitoly** (párování přes QR s jednorázovým kódem, token v `HttpOnly` cookie, hash
-v datech, CSRF, zákaz správy z telefonu) – včetně situace, kdy je před serverem `tailscale serve`
-(viz níž). Liší se jen adresa, na které server naslouchá:
-
-- Listener na **konkrétní adrese tohoto Macu v tailnetu** (`tailscaleAddresses()` v `src/lan.js`
-  bere jen IPv4 z rozsahu `100.64.0.0/10`), ne na `0.0.0.0`. Adresu přiděluje Tailscale a dostane
-  se na ni jen zařízení přihlášené do stejného tailnetu – veřejně neexistuje a není dohledatelná.
-- Hlavička `Host` se rozšíří o adresu v tailnetu a o jméno v MagicDNS (`mac.tailnet.ts.net`,
-  porovnává se malými písmeny). Jméno pochází z `tailscale status --json`; když ho tailnet nemá
-  zapnuté, zůstane prázdné a pracuje se jen s adresou – nic se nedomýšlí.
-- **Jméno se před vpuštěním do seznamu ověří** (`magicDnsName()` v `src/lan.js`): musí to být běžné
-  DNS jméno malými písmeny, nejvýš 253 znaků, aspoň dvě části, žádný port, lomítko, mezera ani
-  prázdná část. Je to jediná hodnota v téhle ochraně, která přichází z výstupu cizího programu,
-  takže se do ní nesmí dostat nic neočekávaného. Co tvarem neprojde, se zahodí a pracuje se
-  jen s adresou.
-- Obě cesty jsou nezávislé: vypnutí jedné nezavře listener druhé a spárované telefony se mažou,
-  teprve když se zavírá **poslední** otevřená cesta.
-- Zapnutí, které nedokáže otevřít listener, se vrátí zpět na vypnuto a řekne proč (`502`). Rozhraní
-  nikdy neohlásí zapnutý přístup, který ve skutečnosti neposlouchá.
-- Agenteeq Tailscale **neinstaluje ani nespouští** a nespouští ani `tailscale serve`. Jen se ptá na
-  stav a naslouchá na adrese, kterou už uživatel má (princip 4 v `AGENTS.md`).
-
-### Co je „požadavek z tohoto Macu“ (a proč nestačí adresa protistrany)
+## Co je „požadavek z tohoto Macu“ (a proč nestačí adresa protistrany)
 
 Desktopová aplikace a prohlížeč na Macu mají výjimku: nepotřebují token a jen jim se vydá PIN,
 seznam zařízení a plný `/api/state`. Rozhodnout, kdo tu výjimku dostane, **nejde podle adresy
-protistrany samotné**. `tailscale serve` – a každá jiná reverzní proxy běžící na tomhle Macu –
-zakončí TLS pro cizí zařízení z tailnetu a na server se obrátí z `127.0.0.1`. Kdyby stačila
-adresa, spuštěním jediného příkazu by kterýkoli uzel v tailnetu získal práva desktopové aplikace:
-data bez tokenu, cizí PIN ještě před jeho použitím a `POST /api/launch`, tedy spuštění agenta.
+protistrany samotné**. Reverzní proxy nebo tunel běžící na tomhle Macu (`tailscale serve`,
+cloudflared, ngrok) se na server obrátí z `127.0.0.1` za cizí zařízení. Kdyby stačila adresa,
+spuštěním jediného příkazu by cizí zařízení získalo práva desktopové aplikace.
 
-`zTohotoMacu()` v `src/http.js` proto vyžaduje **obojí zároveň**:
+`zTohotoMacu()` v `src/http.js` proto vyžaduje **všechno zároveň**:
 
 1. spojení přišlo po smyčce (`isLoopback`), **a**
 2. požadavek se hlásí na `Host: 127.0.0.1` nebo `localhost`, **a**
 3. nenese hlavičky, které přidává reverzní proxy (`X-Forwarded-*`, `Forwarded`, `Tailscale-User-*`).
 
-Požadavek přeposlaný přes `tailscale serve` nese jméno v MagicDNS, takže výjimku nedostane
-a chová se jako každé jiné vzdálené zařízení: musí být spárovaný. Hlídá to regresní test
-v `test/tailscale.test.mjs`.
+Co přijde po smyčce a tohle nesplní, server **vždy odmítne (403)**, i s platným spárováním a včetně
+statických souborů: telefon se připojuje přímo na adresu v domácí síti, nikdy přes proxy.
+Hlídá to `test/pristup-pres-proxy.test.mjs`.
 
-Aby se z telefonu po HTTPS dalo vůbec spárovat, je v seznamu povolených `Origin` kromě
-`http://<adresa>:<port>` i `https://<vlastní jméno>` – je to pořád naše vlastní adresa
-a cizí web si `Origin` podvrhnout nemůže.
-
-Cookie s tokenem dostane příznak `Secure`, když proxy hlásí `X-Forwarded-Proto: https`. Server sám
-TLS nezakončuje, takže jinak HTTPS nepozná; hlavičce se věří jen u spojení po smyčce, tedy od
-proxy běžící na tomhle Macu. Podvržení téhle hlavičky nic neotevírá – jen přidá `Secure`, kterým
-si útočník zavře vlastní spojení po `http`.
-
-### HTTPS přes `tailscale serve`
-
-Proxy s certifikátem od Let's Encrypt je jediná cesta, jak si telefon uloží aplikaci na plochu
-jako PWA. Agenteeq stav téhle proxy jen **čte** (`tailscale serve status --json`) a co nerozezná,
-hlásí jako neznámé – nikdy jako zapnuté. Sám ji nespouští. Detekce je ověřená proti dokumentaci,
-ne proti živému tailnetu: v `docs/REMOTE.md` je proto vedená jako **Beta**.
-
-### Proč nestačí adresa v rozsahu 100.64.0.0/10
-
-Přepínač se odemkne, teprve když `tailscale status --json` potvrdí, že Tailscale **běží**.
-Samotná adresa z toho rozsahu Tailscale nedokazuje: je to rozsah pro CGNAT (RFC 6598) a od
-některých operátorů ji Mac dostane i bez něj. Bez té kontroly by se naslouchání otevřelo do sítě
-operátora a rozhraní by o té adrese tvrdilo, že je „v síti Tailscale“.
-
-Bez `tailscale serve` jede aplikace po `http://` uvnitř tailnetu – v prohlížeči funguje normálně,
-jen ji telefon neuloží na plochu.
+Přístup přes Tailscale a rady k tunelům (od 0.12.0) odstranila verze 0.47.12. Uložený přepínač
+`tailscaleAccess` se při načtení dat zahodí, a když je vypnutý i přístup z domácí sítě, smažou se
+i spárovaná zařízení.
 
 ## Odpověď agentovi z aplikace (od 0.45.0)
 

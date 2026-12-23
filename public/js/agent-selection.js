@@ -55,17 +55,23 @@ export function pocetProListu(sessions) {
   };
 }
 
+// Kam vede klik na ikonu v liště, když na uživatele někdo čeká: jediný agent rovnou do svého
+// detailu, víc agentů na Přehled, kde jsou všichni nahoře. Prázdné = nikdo nečeká, okno zůstane,
+// kde bylo. `cekajici` = agenti z odznaku (potřebuje tebe, limit, selhání).
+export const cilPozornosti = (cekajici) => (cekajici.length === 1 ? `#/agent/${encodeURIComponent(cekajici[0].id)}` : cekajici.length ? '#/prehled' : '');
+
 /**
  * Co se teď nepodařilo zjistit – jedno pravidlo pro Přehled, lištu macOS i rozšíření. Dokud něco
  * chybí, nikdo nesmí tvrdit „nikdo nepracuje“. `cloudNevim` a `zdrojNevim` = důvod z konektoru
  * (prázdný řetězec = v pořádku). Zdroj konverzací se počítá, jen když z něj není vidět nic:
- * částečnou chybu vysvětluje Nastavení a známí agenti v přehledu zůstávají.
+ * částečnou chybu vysvětluje Nastavení a známí agenti v přehledu zůstávají. Aplikace ChatGPT si
+ * o výpadku rozhoduje sama (`zdrojNevim`): čte jediné okno, takže výpadek je vždy úplný.
  */
-const ZDROJE_KONVERZACI = new Set(['claude-code', 'codex', 'cursor']);
+const ZDROJE_KONVERZACI = new Set(['claude-code', 'codex', 'cursor', 'gemini-cli', 'qwen-code', 'copilot-cli', 'vscode-copilot']);
 export function coNevim(connectors) {
   const seznam = connectors || [];
   const cloud = seznam.find((c) => c.cloudNevim);
-  const zdroj = seznam.find((c) => ZDROJE_KONVERZACI.has(c.id) && c.state === 'error' && !c.count);
+  const zdroj = seznam.find((c) => c.zdrojNevim || (ZDROJE_KONVERZACI.has(c.id) && c.state === 'error' && !c.count));
   return {
     procesyNevim: seznam.find((c) => c.id === 'processes')?.state === 'error',
     cloudNevim: cloud ? cloud.cloudChyba || cloud.detail || cloud.name || '' : '',

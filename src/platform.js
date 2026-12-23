@@ -240,7 +240,7 @@ export const ZKRATKA_VLOZIT = JE_MAC ? '⌘V' : 'Ctrl+V';
 
 /**
  * Tenhle počítač v textech, které skládá server: na Macu „Mac“, jinde „počítač“, v pádech, jak je
- * věty potřebují – ui('Tailscale na {0} neběží.', POCITAC.tomto). Každý tvar je sám text rozhraní,
+ * věty potřebují – ui('Aplikace na {0} neběží.', POCITAC.tomto). Každý tvar je sám text rozhraní,
  * takže ho klient v angličtině přeloží (this Mac / this computer). Klient má pro své věty obdobné
  * pomocníky v public/js/i18n.js (tomtoPocitaci() …).
  */
@@ -258,25 +258,6 @@ export function oknoDoPopredi() {
 }
 
 // ── Kde který nástroj bydlí ──────────────────────────────────────────────────
-
-/**
- * Cesty, na kterých bývá Tailscale, když není v PATH. Prázdné pole znamená
- * „hledej jen v PATH“, ne „není nainstalovaný“.
- */
-export function tailscalePaths() {
-  if (JE_MAC) {
-    return [
-      '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
-      '/usr/local/bin/tailscale',
-      '/opt/homebrew/bin/tailscale',
-    ];
-  }
-  if (JE_WINDOWS) {
-    const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
-    return [path.join(programFiles, 'Tailscale', 'tailscale.exe')];
-  }
-  return ['/usr/bin/tailscale', '/usr/local/bin/tailscale'];
-}
 
 /**
  * Je to absolutní cesta – v POSIXovém i windowsovém tvaru?
@@ -348,31 +329,6 @@ export function prikazSProfilem(prikaz, profil, system = SYSTEM) {
   return [...(zrus.length ? [`unset ${zrus.join(' ')} && `] : []), ...nastav.map(([k, v]) => `${k}=${shellQuote(v)} `), prikaz].join('');
 }
 
-/** Příkaz, kterým se v systému hledá program v PATH. */
-export const whichCommand = JE_WINDOWS ? 'where.exe' : 'which';
-
-/**
- * Co říká výsledek `whichCommand`: true = nalezen, false = není, null = nepodařilo se zjistit.
- * `which` i `where.exe` vrací kód 1 právě tehdy, když program nenašly. Cokoli jiného – vypršený
- * časový limit (run() pak vrátí neúspěch s kódem 0), chybějící `which`, jiná chyba – „není“ neznamená.
- */
-export function nalezenoVPath(r) {
-  if (r?.ok) return true;
-  return r?.code === 1 ? false : null;
-}
-
-/**
- * Příkaz, kterým se nástroj pro vzdálený přístup na tomhle systému instaluje, nebo '' – pak
- * rozhraní odkáže jen na stránku nástroje. Homebrew je jen na Macu; winget podle návodu Cloudflare.
- */
-export function prikazInstalace(nastroj, system = SYSTEM) {
-  const prikazy = {
-    macos: { cloudflared: 'brew install cloudflared', tailscale: 'brew install --cask tailscale' },
-    windows: { cloudflared: 'winget install --id Cloudflare.cloudflared' },
-  };
-  return prikazy[system]?.[nastroj] || '';
-}
-
 /**
  * Kam instalátory dávají programy agentů (claude, codex…) na macOS a Linuxu.
  *
@@ -426,26 +382,6 @@ export async function listeningPorts(runImpl = run) {
     return runImpl('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PORTY_WINDOWS], { timeout: 8000 });
   }
   return runImpl('lsof', LSOF_ARGS);
-}
-
-// ── Běží proces, jehož příkazová řádka odpovídá vzoru? ───────────────────────
-
-/**
- * Protějšek `pgrep -f` – hledá ve VŠECH argumentech, ne jen ve jménu programu.
- *
- * Nabízelo by se volat `pgrep` tam, kde je, a výpis procesů jen na Windows. Jenže
- * převádět regulární výraz na vzor pro pgrep je křehké a obě cesty by se pak lišily
- * v tom, co ještě považují za shodu. Výpis procesů je společný, tak se hledá v něm
- * všude stejně – je to o něco dražší, ale volá se při obnově stavu, ne ve smyčce.
- *
- * Vrací `{ ok, bezi, stdout }`: `ok` = výpis procesů se povedl, `bezi` = našel se proces
- * (null, když se výpis nepovedl – „nepodařilo se zjistit“ není „neběží“). Nikdy nevyhodí výjimku.
- */
-export async function bezziProces(vzor, runImpl = run) {
-  const r = await processList(runImpl);
-  if (!r?.ok) return { ok: false, bezi: null, stdout: '' };
-  const radky = String(r.stdout || '').split('\n').filter((radek) => vzor.test(radek));
-  return { ok: true, bezi: radky.length > 0, stdout: radky.join('\n') };
 }
 
 // ── Celé jméno uživatele ─────────────────────────────────────────────────────

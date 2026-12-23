@@ -6,7 +6,7 @@ import path from 'node:path';
 import { rozeberDotaz, najdiKonverzace, vetaOdpovedi, LIMITY } from '../src/pomocnik.js';
 import { createOllamaClient } from '../src/ollama.js';
 import { remoteScope } from '../src/remote-scope.js';
-import { startTestServer, api, tempDir, writeJsonl } from './helpers.mjs';
+import { startTestServer, api, tempDir, writeJsonl, povolTelefon, TELEFON } from './helpers.mjs';
 
 const NOW = Date.parse('2026-10-08T12:00:00Z');
 const DEN = 864e5;
@@ -116,11 +116,11 @@ test('HTTP: /api/pomocnik hledá na Macu v přepisech, telefonu přepisy nevydá
   assert.equal((await api(s.url).send('POST', '/api/pomocnik', { dotaz: '' })).status, 400);
 
   assert.equal(remoteScope('POST', '/api/pomocnik').ok, true);
-  s.app.datastore.data.settings.tailscaleAccess = true;
+  povolTelefon(s);
   const port = Number(new URL(s.url).port);
   const { pin } = (await api(s.url).send('POST', '/api/lan/pin', {})).body;
   const zTelefonu = (cesta, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: `127.0.0.1:${port}`, 'X-Forwarded-For': '100.64.0.9', ...headers } }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, path: cesta, method, headers: { Host: `127.0.0.1:${port}`, ...TELEFON, ...headers } }, (res) => {
       let data = '';
       res.on('data', (ch) => { data += ch; });
       res.on('end', () => resolve({ status: res.statusCode, body: data ? JSON.parse(data) : null, cookie: res.headers['set-cookie'] }));

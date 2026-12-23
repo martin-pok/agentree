@@ -34,12 +34,15 @@ export function odpovidajiciChaty(okna) {
 
 // `povoleno()` = uživatel čtení zapnul tlačítkem Napojit. Do té doby se okno nečte, takže macOS
 // nevyskočí s dotazem na povolení sám od sebe hned po spuštění Agenteeq.
-export function createChatGptAppConnector({ config, store, cti = oknaChatGPT, intervalMs = INTERVAL_MS, povoleno = () => true }) {
+// `cteno()` = okno už někdy šlo přečíst, `potvrdCteni()` si to uloží. Povolení, které uživatel nikdy
+// nedal, je jen nedokončené napojení; ztracené (macOS ho umí zahodit po aktualizaci) je výpadek.
+export function createChatGptAppConnector({ config, store, cti = oknaChatGPT, intervalMs = INTERVAL_MS, povoleno = () => true, cteno = () => true, potvrdCteni = () => {}, hodiny = Date.now }) {
   const zapnuto = Boolean(config.chatgptApp);
   let casovac = null, bezi = null, posledni = { stav: zapnuto ? 'nezname' : 'vypnuto' }, lastEventAt = 0, ctenoAt = 0;
+  let dobre = null, dobreAt = 0; // poslední povedené čtení
   const zname = new Set();
 
-  function zpracuj(r, now = Date.now()) {
+  function zpracuj(r, now = hodiny()) {
     posledni = r;
     ctenoAt = now;
     if (r.stav !== 'ok' && r.stav !== 'nebezi') {
@@ -52,6 +55,9 @@ export function createChatGptAppConnector({ config, store, cti = oknaChatGPT, in
       }
       return;
     }
+    dobre = r.stav;
+    dobreAt = now;
+    if (r.stav === 'ok') potvrdCteni();
     const odpovidaji = r.stav === 'ok' ? odpovidajiciChaty(r.okna) : new Map();
     for (const [klic, nazev] of odpovidaji) {
       const s = store.ensure({ connector: 'chatgpt-app', localId: klic, provider: 'openai', app: ui('ChatGPT · aplikace'), source: 'chatgpt-app' });
@@ -103,7 +109,9 @@ export function createChatGptAppConnector({ config, store, cti = oknaChatGPT, in
     // Stav pro Napojení: 'ok' | 'nebezi' | 'povoleni' | 'chyba' | 'nezname' | 'nezapnuto' | 'vypnuto' | 'nepodporovano'.
     stavOkna: () => posledni.stav,
     status: () => {
-      const s = posledni.stav;
+      // Jedno nepovedené čtení (časový limit) není výpadek: do CERSTVOST_MS platí poslední povedené.
+      const s = posledni.stav === 'chyba' && dobre && hodiny() - dobreAt < CERSTVOST_MS ? dobre : posledni.stav;
+      const zdrojNevim = s === 'chyba' || (s === 'povoleni' && cteno());
       const detail = s === 'ok' ? ui('Čtu okno aplikace ChatGPT.')
         : s === 'nebezi' ? ui('Aplikace ChatGPT neběží.')
           : s === 'povoleni' ? ui('Povol Agenteeq v Nastavení systému → Soukromí a zabezpečení → Zpřístupnění.')
@@ -111,7 +119,7 @@ export function createChatGptAppConnector({ config, store, cti = oknaChatGPT, in
               : s === 'nepodporovano' ? ui('Jen na macOS.')
                 : s === 'nezapnuto' ? ui('Zapni v Nastavení → Propojení tlačítkem Napojit u ChatGPT · aplikace.') : ui('Zatím nečteno.');
       const state = s === 'ok' ? 'connected' : s === 'nebezi' ? 'idle' : s === 'povoleni' || s === 'chyba' ? 'error' : 'missing';
-      return { state, detail, count: zname.size, watching: Boolean(casovac), lastEventAt, ctenoAt };
+      return { state, zdrojNevim, detail, count: zname.size, watching: Boolean(casovac), lastEventAt, ctenoAt };
     },
   };
 }

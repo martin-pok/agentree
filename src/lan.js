@@ -5,12 +5,10 @@ import { POCITAC } from './platform.js';
 import { ui } from './texty.js';
 
 // Přístup z telefonu. Výchozí stav je vypnuto – dokud ho uživatel sám nezapne, server poslouchá
-// jen na 127.0.0.1 jako dřív. Zapnout jde dvě nezávislé cesty a obě přidají další listener:
+// jen na 127.0.0.1. Zapnutí (settings.lanAccess) přidá listener na adresách tohoto Macu v domácí
+// síti (10.x, 192.168.x, 172.16–31.x). Přístup mimo domácí síť Agenteeq nemá (22. 12. 2026 odstraněn).
 //
-//   settings.lanAccess        adresy tohoto Macu v domácí síti (10.x, 192.168.x, 172.16–31.x)
-//   settings.tailscaleAccess  adresa tohoto Macu v jeho privátní síti Tailscale (100.64.0.0/10)
-//
-// Data z nich nedostane nikdo bez spárovaného zařízení:
+// Data z něj nedostane nikdo bez spárovaného zařízení:
 //
 //   1. Na Macu se ukáže šestimístný PIN s platností 5 minut a na jedno použití.
 //   2. Telefon ho jednou zadá a dostane token do cookie (HttpOnly, SameSite=Strict).
@@ -27,18 +25,6 @@ export const COOKIE = 'agenteeq_device';
 const hash = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const sixDigits = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 
-export const stripTrailingDot = (s) => String(s || '').replace(/\.$/, '');
-
-// Jméno Macu v MagicDNS přichází z výstupu cizího programu (`tailscale status --json`) a míří
-// rovnou do seznamu povolených hodnot hlavičky Host. Proto se napřed ověří jeho tvar: běžné DNS
-// jméno malými písmeny, aspoň dvě části, nic jiného. Cokoli s portem, lomítkem, mezerou nebo
-// prázdnou částí se zahodí – do ochrany proti DNS rebindingu se nesmí dostat nic neočekávaného.
-const DNS_JMENO = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
-export function magicDnsName(raw) {
-  const jmeno = stripTrailingDot(raw).trim().toLowerCase();
-  return jmeno.length <= 253 && DNS_JMENO.test(jmeno) ? jmeno : '';
-}
-
 // Adresy, na kterých je Agenteeq z místní sítě vidět. Veřejné adresy sem nepatří – vybíráme
 // jen privátní rozsahy, aby se odkaz nedal omylem otevřít z internetu.
 export function lanAddresses(interfaces = os.networkInterfaces()) {
@@ -47,21 +33,6 @@ export function lanAddresses(interfaces = os.networkInterfaces()) {
     for (const ni of list || []) {
       if (ni.family !== 'IPv4' || ni.internal) continue;
       if (/^10\./.test(ni.address) || /^192\.168\./.test(ni.address) || /^172\.(1[6-9]|2\d|3[01])\./.test(ni.address)) out.push(ni.address);
-    }
-  }
-  return out;
-}
-
-// Adresa tohoto Macu v jeho vlastní privátní síti Tailscale. Tailscale přiděluje zařízením IPv4
-// z rozsahu 100.64.0.0/10 (CGNAT) – není to veřejná adresa: připojí se na ni jen zařízení
-// přihlášená do stejného tailnetu. Bereme výhradně IPv4: Tailscale ji přiděluje vždy a odpadá
-// s ní hranatá závorka v adrese i v hlavičce Host.
-export function tailscaleAddresses(interfaces = os.networkInterfaces()) {
-  const out = [];
-  for (const list of Object.values(interfaces)) {
-    for (const ni of list || []) {
-      if (ni.family !== 'IPv4' || ni.internal) continue;
-      if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ni.address)) out.push(ni.address);
     }
   }
   return out;
@@ -81,9 +52,8 @@ export const cookieValue = (header, name = COOKIE) => {
   return '';
 };
 
-// `interfaces` a `tailscaleName` jdou vstřiknout, aby šly cesty ven otestovat bez skutečné sítě
-// a bez nainstalovaného Tailscale – stejně jako se injektuje `run` v src/tunnel.js.
-export function createLanAccess({ datastore, config, onListen = () => {}, onAuthorizationChange = () => {}, tailscaleName = () => '', tailscaleIps = null, interfaces = () => os.networkInterfaces() }) {
+// `interfaces` jde vstřiknout, aby šel přístup otestovat bez skutečné sítě.
+export function createLanAccess({ datastore, config, onListen = () => {}, onAuthorizationChange = () => {}, interfaces = () => os.networkInterfaces() }) {
   const servers = new Map(); // adresa → naslouchající listener
   const errors = new Map(); // adresa → proč se ji nepodařilo otevřít
   let handler = null;
@@ -98,37 +68,20 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
   };
   const devices = () => datastore.data.lanDevices;
   const lanOn = () => Boolean(datastore.data.settings.lanAccess);
-  const tailscaleOn = () => Boolean(datastore.data.settings.tailscaleAccess);
   const readInterfaces = () => {
     try { return interfaces() || null; } catch { return null; }
   };
-  // A CGNAT address alone is not proof of membership in this tailnet.
-  const verifiedTailscaleAddresses = (snapshot) => tailscaleAddresses(snapshot || {}).filter((a) => !tailscaleIps || tailscaleIps().includes(a));
   const closeServer = (s) => new Promise((resolve) => {
     s.close(resolve);
     s.closeAllConnections(); // includes active SSE; close() alone waits forever for it
   });
 
-  // Adresy, na kterých má Agenteeq naslouchat kromě 127.0.0.1. Vychází výhradně ze zapnutých
-  // přepínačů: vypnutý přepínač znamená, že listener na té cestě vůbec nevznikne.
-  function bindAddresses(snapshot) {
-    const out = [];
-    if (lanOn()) out.push(...lanAddresses(snapshot || {}));
-    if (tailscaleOn()) out.push(...verifiedTailscaleAddresses(snapshot));
-    return [...new Set(out)];
-  }
+  // Adresy, na kterých má Agenteeq naslouchat kromě 127.0.0.1. Vypnutý přepínač znamená, že
+  // listener vůbec nevznikne.
+  const bindAddresses = (snapshot) => (lanOn() ? [...new Set(lanAddresses(snapshot || {}))] : []);
 
-  // Hodnoty hlavičky Host, které smí projít (ochrana proti DNS rebindingu). Kromě adres je to
-  // u Tailscale i jméno v MagicDNS – bez něj by adresa mac.tailnet.ts.net skončila na 403.
-  function hosts() {
-    const snapshot = readInterfaces();
-    const out = bindAddresses(snapshot);
-    if (snapshot && tailscaleOn()) {
-      const name = magicDnsName(tailscaleName());
-      if (name) out.push(name);
-    }
-    return [...new Set(out)];
-  }
+  // Hodnoty hlavičky Host, které smí projít (ochrana proti DNS rebindingu).
+  const hosts = () => bindAddresses(readInterfaces());
 
   const firstError = (list) => list.map((a) => errors.get(a)).find(Boolean) || '';
 
@@ -144,13 +97,8 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
     prune(now);
     const snapshot = readInterfaces();
     const addresses = lanAddresses(snapshot || {});
-    const tsAddresses = verifiedTailscaleAddresses(snapshot);
-    const tsName = snapshot ? magicDnsName(tailscaleName()) : '';
     // Port bereme z běžícího listeneru – hlavní server mohl dostat jiný než z konfigurace.
     const port = [...servers.values()][0]?.address()?.port || boundPort || config.port;
-    // Adresa pro Tailscale: přednost má jméno v MagicDNS (zapamatovatelné a přežije změnu IP),
-    // teprve když ho tailnet nemá zapnuté, ukážeme adresu 100.x.
-    const tsHost = tsName || tsAddresses[0] || '';
     return {
       enabled: lanOn(),
       listening: addresses.some((a) => servers.has(a)),
@@ -158,15 +106,6 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
       port,
       addresses,
       url: addresses.length ? `http://${addresses[0]}:${port}` : '',
-      tailscale: {
-        enabled: tailscaleOn(),
-        available: tsAddresses.length > 0,
-        listening: tsAddresses.some((a) => servers.has(a)),
-        error: tailscaleOn() ? (!snapshot ? ui('Síťová rozhraní se nepodařilo zjistit.') : tsAddresses.length ? firstError(tsAddresses) : ui('Tailscale na {0} neběží nebo nejsi přihlášený.', POCITAC.tomto)) : '',
-        addresses: tsAddresses,
-        name: tsName,
-        url: tsHost ? `http://${tsHost}:${port}` : '',
-      },
       pin: pin && pin.expiresAt > now ? { code: pin.code, expiresAt: pin.expiresAt } : null,
       devices: devices().map((d) => ({ id: d.id, label: d.label, at: d.at })),
     };
@@ -179,7 +118,7 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
 
   // Spáruje telefon. Vrací token jen jednou – v datech zůstane pouze jeho hash.
   async function pair(code, label, now = Date.now()) {
-    if (!lanOn() && !tailscaleOn()) return { status: 403, error: ui('Přístup z telefonu je vypnutý.') };
+    if (!lanOn()) return { status: 403, error: ui('Přístup z telefonu je vypnutý.') };
     // Druhé otevření téže adresy z QR (jiný telefon, obnovená karta) nesmí tvrdit „vypršel“, když
     // kód ve skutečnosti už jednou posloužil – uživatel by pak hledal chybu v hodinách.
     if (!pin && pouzityKod && hash(code) === pouzityKod) return { status: 410, error: ui('Tenhle kód už jednou posloužil. Platí jen na jedno spárování – vytvoř {0} nový.', POCITAC.naHostiteli) };
@@ -261,9 +200,8 @@ export function createLanAccess({ datastore, config, onListen = () => {}, onAuth
     });
   }
 
-  // Srovná skutečně otevřené listenery s tím, co mají zapnuté přepínače: zavře, co tam nepatří,
-  // a otevře, co chybí. Volá se při startu i po každém přepnutí, takže zapnutí Tailscale nikdy
-  // neshodí už fungující přístup z domácí sítě a naopak.
+  // Srovná skutečně otevřené listenery se zapnutým přepínačem: zavře, co tam nepatří, a otevře,
+  // co chybí. Volá se při startu, po každém přepnutí i po změně sítě.
   // Vrací se teprve tehdy, když listenery skutečně naslouchají (nebo selhaly) – rozhraní tak
   // nikdy neohlásí „zapnuto", dokud to není pravda.
   async function reconcile(requestHandler, port = config.port) {

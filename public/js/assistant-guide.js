@@ -21,7 +21,6 @@ function najdiCil(spec, cile) {
   }) || null;
 }
 
-const TELEFON = /\b(telefon\w*|mobil\w*|iphon\w*|android\w*|phone\w*|ipad\w*)\b/;
 
 // Záměry. `slova`: [kmen, váha]; kmen sedí na začátek slova (od 6 znaků i s jedním překlepem),
 // „=slovo“ jen na celé slovo, spojení „a_b“ na souvislý úsek dotazu „a b“. Vyhrává nejvyšší
@@ -97,10 +96,10 @@ const intents = [
     slova: [['rozpoc', 4], ['budget', 4]],
     cs: 'Rozpočet nastavíš v Útratě → Rozpočty. Když se k němu útrata přiblíží, Agenteeq tě upozorní; to jde vypnout v Nastavení → Upozornění → Rozpočet. Hlídá jen částky, které zná – odhad není faktura.',
     en: 'Set a budget in Spend → Budgets. Agenteeq alerts you as spending gets close; you can turn that off in Settings → Alerts → Budget. It only tracks amounts it knows about – an estimate isn’t an invoice.' },
-  { id: 'alerts', cil: (q) => (TELEFON.test(q) ? { prepinac: 'push-telefon' } : /\b(noc\w*|ticho|nerusit|night|quiet)\b/.test(q) ? { prepinac: 'quietHours' } : { karta: 'notifications' }),
+  { id: 'alerts', cil: (q) => (/\b(noc\w*|ticho|nerusit|night|quiet)\b/.test(q) ? { prepinac: 'quietHours' } : { karta: 'notifications' }),
     slova: [['upozorn', 3], ['notifik', 3], ['oznamen', 3], ['notif', 3], ['alert', 3], ['nerusit', 3], ['ticho', 3], ['quiet', 3], ['zvuk', 2], ['sound', 2], ['do_not_disturb', 3]],
-    cs: 'Upozornění nastavíš v Nastavení → Upozornění: kdy tě má Agenteeq upozornit, noční ticho i upozornění na telefon. Nechodí? Zkontroluj, že jsou zapnutá v Agenteeq i v nastavení systému, a pošli si zkušební.',
-    en: 'Set up alerts in Settings → Alerts: what Agenteeq alerts you about, quiet hours and alerts on your phone. Not getting them? Check they are on both in Agenteeq and in your system settings, then send a test alert.' },
+    cs: 'Upozornění nastavíš v Nastavení → Upozornění: kdy tě má Agenteeq upozornit i noční ticho. Nechodí? Zkontroluj, že jsou zapnutá v Agenteeq i v nastavení systému, a pošli si zkušební.',
+    en: 'Set up alerts in Settings → Alerts: what Agenteeq alerts you about and quiet hours. Not getting them? Check they are on both in Agenteeq and in your system settings, then send a test alert.' },
   { id: 'limits', cil: { route: '#/prehled', region: 'limits' },
     slova: [['limit', 3], ['=limt', 3], ['=lmit', 3], ['kvot', 3], ['quota', 3], ['kredit', 3], ['credit', 3], ['zbyva', 2], ['=left', 1], ['reset', 1], ['tydenni', 1], ['weekly', 1], ['obnovi', 1]],
     cs: 'Limity předplatných vidíš v Přehledu, jejich historii ve Statistikách → Limity a kredity. Ukazujeme jen čísla, která nástroje samy zapisují na tomto počítači (Claude Code, Claude Desktop, Codex). Limit aplikace ChatGPT Agenteeq přečíst nemá odkud.',
@@ -117,10 +116,10 @@ const intents = [
     slova: [['rozsiren', 3], ['extens', 3], ['chrom', 3], ['prohlizec', 3], ['browser', 3], ['webov', 2], ['=web', 1]],
     cs: 'Webové AI chaty uvidíš díky rozšíření pro Chrome. Najdeš ho v Nastavení → Propojení → Rozšíření pro Chrome: nainstaluj ho a spáruje se samo; když ne, vytvoř tam jednorázový kód a vlož ho do rozšíření. Přihlášení k účtu AI služby je něco jiného. Rozšíření je v Betě.',
     en: 'Web AI chats show up through the Chrome extension. Open Settings → Connections → Chrome extension: install it and it pairs by itself; if not, create a one-time code there and paste it into the extension. Signing in to the AI service is a separate thing. The extension is in Beta.' },
-  { id: 'mobile', cil: (q) => (/\btailscal\w*/.test(q) ? { karta: 'tailscale' } : /\b(mimo domov|vzdalen\w*|remote|away from home|tunel\w*|tunnel\w*)/.test(q) ? { karta: 'remote' } : { karta: 'phone' }),
-    slova: [['telefon', 3], ['mobil', 3], ['iphon', 3], ['android', 3], ['phone', 3], ['=qr', 3], ['ipad', 3], ['tablet', 2], ['tailscal', 3], ['vzdalen', 2], ['remote', 2], ['mimo_domov', 2], ['away_from_home', 2], ['sparov', 1], ['=pair', 1]],
-    cs: 'Chceš Agenteeq na telefonu? V Nastavení → Otevřít na telefonu zapni přístup a vytvoř QR kód. Namiř na něj foťák telefonu; zařízení se spáruje samo. Telefon musí být ve stejné síti; mimo domov pomůže Tailscale. Přístup povoluj jen zařízením, kterým věříš.',
-    en: 'Want Agenteeq on your phone? In Settings → Open on phone, turn on access and create a QR code. Point the phone camera at it; the device pairs automatically. The phone must be on the same network; away from home, use Tailscale. Only allow devices you trust.' },
+  { id: 'mobile', cil: { karta: 'phone' },
+    slova: [['telefon', 3], ['mobil', 3], ['iphon', 3], ['android', 3], ['phone', 3], ['=qr', 3], ['ipad', 3], ['tablet', 2], ['vzdalen', 2], ['remote', 2], ['mimo_domov', 2], ['away_from_home', 2], ['sparov', 1], ['=pair', 1]],
+    cs: 'Chceš Agenteeq na telefonu? V Nastavení → Otevřít na telefonu zapni přístup a vytvoř QR kód. Namiř na něj foťák telefonu; zařízení se spáruje samo. Telefon musí být ve stejné Wi‑Fi; mimo domácí síť přístup není. Přístup povoluj jen zařízením, kterým věříš.',
+    en: 'Want Agenteeq on your phone? In Settings → Open on phone, turn on access and create a QR code. Point the phone camera at it; the device pairs automatically. The phone must be on the same Wi‑Fi; there is no access away from your home network. Only allow devices you trust.' },
   { id: 'update', cil: { karta: 'updates' },
     slova: [['aktualiz', 3], ['update', 3], ['updat', 3], ['upgrade', 3], ['verz', 2], ['version', 2], ['preview', 3], ['stabil', 2], ['stable', 2], ['kanal', 2], ['channel', 2], ['release', 2], ['nejnovejs', 2], ['latest', 2]],
     cs: 'V Nastavení → Aktualizace zjistíš, jakou verzi máš a jestli je nová. Tamtéž vybereš kanál: Stabilní jen ověřená vydání, Preview novinky dřív, ale s rizikem chyb. Když instalace selže, napiš mi, co se zobrazuje – bez potvrzení ti neřeknu, že je hotovo.',

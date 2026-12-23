@@ -71,7 +71,7 @@ test('shared Playwright installer times out and retries dependency setup and bro
   assert.equal(retryLoops.length, 2);
   const [, dependencies] = retryLoops[0];
   const [, download] = retryLoops[1];
-  assert.match(dependencies, /timeout -k 10s 5m "\$playwright" install-deps "\$@"; then\n +break/);
+  assert.match(dependencies, /if sudo -n timeout -k 10s 5m env "PATH=\$PATH" "\$playwright" install-deps "\$@"; then\n +break/);
   assert.match(download, /timeout -k 10s 5m "\$playwright" install "\$@"; then\n +exit 0/);
   for (const phase of [dependencies, download]) {
     assert.match(phase, /else\n +status=\$\?\n +fi\n +if \(\( attempt == 3 \)\); then\n +exit "\$status"/);
@@ -91,7 +91,6 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
     'sleep() { SECONDS=$((SECONDS + $1)); printf "sleep:%s\\n" "$1"; }',
     'timeout() {',
     '  case "$5" in',
-    '    install-deps) deps=$((deps + 1)); echo deps; if (( deps == 1 )); then return 124; fi ;;',
     '    install) echo download ;;',
     '    *) return 99 ;;',
     '  esac',
@@ -99,6 +98,9 @@ test('APT recovery waits only for a dpkg lock, within a bounded budget', { skip:
     'sudo() {',
     '  case "$2" in',
     '    timeout)',
+    '      if [[ "$*" == *" install-deps chromium webkit" ]]; then',
+    '        deps=$((deps + 1)); echo deps; if (( deps == 1 )); then return 124; fi; return 0',
+    '      fi',
     '      printf "repair-budget:%s\\n" "$5"',
     '      if [[ "$scenario" == broken ]]; then echo "dpkg: error: package configuration failed" >&2; return 2; fi',
     '      if [[ "$scenario" == timeout ]]; then return 124; fi',

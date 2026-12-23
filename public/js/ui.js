@@ -18,7 +18,8 @@ import { useky, doplneni } from './hledani.js';
 // dříve vykreslené řádky (u 140 agentů úloha 45–66 ms na dávku).
 //
 // `radky: { pred, seznam: [[klíč, html], …] }` – oblast je seznam klíčovaných řádků a `html` je `pred`
-// + všechny řádky za sebou. Řádek, jehož zdrojové HTML se od minula nezměnilo, se při sloučení vůbec
+// + všechny řádky za sebou. Třetí, nepovinná položka řádku je kresba robota (`<span>…</span>`), která
+// je v `html` obsažená: beze změny se při sloučení nerozebírá, i když se text řádku změnil. Řádek, jehož zdrojové HTML se od minula nezměnilo, se při sloučení vůbec
 // nerozebírá: do šablony jde jen zástupka s klíčem (#401: rozbor celého seznamu 40 agentů stál při
 // každé živé události ~100 ms na pomalém procesoru, přestože se změnil jediný agent).
 export function fill(root, name, html, { sloucit: slouceni = false, presun = false, pripojit = false, radky = null } = {}) {
@@ -83,19 +84,26 @@ const klic = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') : null);
 const BEZE_ZMENY = 'data-beze-zmeny';
 function zapamatujRadky(el, radky) {
   if (!radky) return;
-  const zdroje = new Map(radky.seznam);
+  const zdroje = new Map(radky.seznam.map((r) => [r[0], r]));
   for (const n of el.children) {
-    const k = klic(n);
-    if (k != null) n._zdroj = zdroje.get(k);
+    const r = zdroje.get(klic(n));
+    n._zdroj = r?.[1];
+    n._kresba = r?.[2];
   }
 }
 function zkratRadky(el, { pred, seznam }) {
   const zdroje = new Map();
   for (const n of el.children) {
     const k = klic(n);
-    if (k != null) zdroje.set(k, n._zdroj);
+    if (k != null) zdroje.set(k, n);
   }
-  return pred + seznam.map(([k, html]) => (zdroje.get(k) === html ? `<i data-key="${esc(k)}" ${BEZE_ZMENY}></i>` : html)).join('');
+  return pred + seznam.map(([k, html, kresba]) => {
+    const n = zdroje.get(k);
+    if (n?._zdroj === html) return `<i data-key="${esc(k)}" ${BEZE_ZMENY}></i>`;
+    // Robot je většina uzlů řádku a mezi událostmi se obvykle nemění (mění se text a čas):
+    // stejná kresba se nerozebírá ani neporovnává, jen zůstane, jak je – i se svým pohybem.
+    return kresba && n?._kresba === kresba ? html.replace(kresba, () => `<span ${BEZE_ZMENY}></span>`) : html;
+  }).join('');
 }
 
 export function sloucit(el, html, { presun = false } = {}) {
@@ -205,6 +213,9 @@ function sloucitDeti(a, b) {
   }
   let kurzor = a.firstChild;
   for (let n = b.firstChild; n;) {
+    // Prvek, který do karty přidal někdo jiný než šablona (home-studio.js: jméno a model), se
+    // nepáruje ani nemaže – jinak by se s každou událostí zahodil a stavěl znovu.
+    while (kurzor?._navic) kurzor = kurzor.nextSibling;
     const dalsi = n.nextSibling;
     const k = klic(n);
     let shoda = null;
@@ -228,6 +239,7 @@ function sloucitDeti(a, b) {
     if (shoda) {
       if (shoda === kurzor) kurzor = kurzor.nextSibling;
       else a.insertBefore(shoda, kurzor);
+      if (k == null && n.nodeType === 1 && n.hasAttribute(BEZE_ZMENY)) { n = dalsi; continue; }
       if (html == null || shoda._sloucenoZ !== html) sloucitUzel(shoda, n);
       if (html != null) shoda._sloucenoZ = html;
     } else {
@@ -238,7 +250,7 @@ function sloucitDeti(a, b) {
   }
   while (kurzor) {
     const d = kurzor.nextSibling;
-    a.removeChild(kurzor);
+    if (!kurzor._navic) a.removeChild(kurzor);
     kurzor = d;
   }
 }
@@ -253,6 +265,7 @@ function sloucitUzel(a, b) {
     if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
     return;
   }
+  if (a._vlastni) return; // obsah i vzhled prvku řídí jiný modul (robot v pásu na Přehledu)
   const detaily = a.tagName === 'DETAILS';
   const robot = a.classList.contains('robot');
   for (const at of b.attributes) {
@@ -578,6 +591,10 @@ export function howToAnswer(s) {
   return tr('Odpověz v aplikaci, kde agent běží.');
 }
 
+// Vede některé tlačítko tam, kde se dá odpovědět? Na Windows (a u nástrojů bez cíle) zbývá jen
+// „Otevřít složku“ – ta čekajícímu agentovi nepomůže, takže se musí říct, kde odpovědět.
+export const vedeKOdpovedi = (s) => (s.open || []).some((t) => t.id !== 'folder');
+
 export const agentHref = (id) => `#/agent/${encodeURIComponent(id)}`;
 // Kam vede klik na upozornění. Souhrn nese vlastní cíl (seznam agentů, Útrata…), ostatní vedou
 // do konverzace nebo na seznam upozornění. Cíl přijde ze serveru, ale bere se jen tvar „#/…“.
@@ -613,10 +630,11 @@ export function decisionCard(s) {
     <div class="decision-body">
       <p class="decision-reason">${esc(s.reason)}</p>
       <a class="decision-title" href="${agentHref(s.id)}">${esc(s.title)}</a>
+      ${s.status === 'needs_input' && !r && !vedeKOdpovedi(s) ? `<p class="small muted">${esc(howToAnswer(s))}</p>` : ''}
       ${r ? `<div class="decision-rozh">${podrobnostiRozhodnuti(r, { ikonaSlozky: ICON.folder })}</div>` : ''}
     </div>
     <div class="decision-actions">
-      ${r ? tlacitkaRozhodnuti(r, { small: true }) : s.open?.length ? openButtons(s, { small: true, max: 2 }) : `<a class="btn btn--sm btn--primary" href="${agentHref(s.id)}">${tr('Detail')}</a>`}
+      ${r ? tlacitkaRozhodnuti(r, { small: true }) : s.open?.length ? openButtons(s, { small: true, max: 2, primary: vedeKOdpovedi(s) }) : `<a class="btn btn--sm btn--primary" href="${agentHref(s.id)}">${tr('Detail')}</a>`}
       ${s.open?.length ? `<a class="link decision-detail" href="${agentHref(s.id)}">${tr('Detail agenta')}${ICON.arrow || ''}</a>` : ''}
     </div>
   </li>`;

@@ -144,6 +144,12 @@ export async function statSafe(p) {
   try { return await fs.stat(p); } catch { return null; }
 }
 
+// Existující složka, kterou nejde přečíst (chybí oprávnění). `readdirSafe` chybu spolkne a vrátí
+// prázdno; konektor podle tohohle pozná „nevím“ od „nic tam není“. Chybějící složka nečitelná není.
+export async function slozkaNejdePrecist(p, readdir = fs.readdir) {
+  try { await readdir(p); return false; } catch (err) { return err?.code === 'EACCES' || err?.code === 'EPERM'; }
+}
+
 export async function readdirSafe(p) {
   try { return await fs.readdir(p, { withFileTypes: true }); } catch { return []; }
 }

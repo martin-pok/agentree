@@ -44,7 +44,6 @@ import { RunManager } from './runs.js';
 import { createLocalChat } from './local-chat.js';
 import { createLanAccess } from './lan.js';
 import { createPush } from './push.js';
-import { detectTunnels, remoteAdvice, remoteUrl } from './tunnel.js';
 import { AGENT_TYPES, MAX_AGENTS, normalizeAgent, probeAgent } from './custom-agents.js';
 import { appInstalled, prostrediProfilu, oknoDoPopredi, otevritVProhlizeciSRozsirenim, idRozbalenehoRozsireni, SYSTEM, POCITAC } from './platform.js';
 import { detectLaunchEnv, findCodexBinary, launchTargets, planLaunch, writePromptFile, promptFilePath, MODES, PROMPT_MAX } from './launcher.js';
@@ -92,7 +91,7 @@ export async function findInstallPackage(distDir = DIST_DIR, version = VERSION, 
 const HOME_HIDDEN = new Set(['Library']);
 const hashToken = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 
-export async function createApp(config = loadConfig(), { licensePublicKey, distDir = DIST_DIR, tunnelDetector = detectTunnels, networkInterfaces, installed: installedOverride, hostIdentity, napojeniRun, vypisProcesu, updateService, updateFetch, codexAccountReader = readCodexAccount, claudeCloud, claudeProfily } = {}) {
+export async function createApp(config = loadConfig(), { licensePublicKey, distDir = DIST_DIR, networkInterfaces, installed: installedOverride, hostIdentity, napojeniRun, vypisProcesu, updateService, updateFetch, codexAccountReader = readCodexAccount, claudeCloud, claudeProfily } = {}) {
   // Cesta, kterou má uživatel vybrat v Chromu. Do startu ukazuje na složku v balíčku, pak na kopii.
   let extensionPath = EXTENSION_DIR;
   try {
@@ -191,21 +190,12 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
 
   const ollama = createOllamaClient({ baseUrl: config.ollamaUrl });
   const localChat = createLocalChat({ store, ollama });
-  // Stav tunelů (Tailscale / Cloudflare / ngrok). Deklarovaný takhle vysoko schválně: čte ho
-  // i přístup z telefonu níž, a `let` v dočasné mrtvé zóně by při čtení shodil celý start.
-  let tunely = { at: 0, list: [], advice: null };
-
-  // Jméno Macu v MagicDNS bere přístup z telefonu z detekce Tailscale (tunnelsPayload) – aby
-  // adresa mac.tailnet.ts.net prošla kontrolou hlavičky Host. Když MagicDNS zapnutý není,
-  // zůstane prázdné a pracuje se s adresou 100.x; nic se nedomýšlí.
   const lan = createLanAccess({
     datastore,
     config,
-    tailscaleName: () => tunely.list.find((t) => t.id === 'tailscale' && t.running)?.url || '',
-    tailscaleIps: () => tunely.list.find((t) => t.id === 'tailscale' && t.running)?.ips || [],
     ...(networkInterfaces ? { interfaces: networkInterfaces } : {}),
     onAuthorizationChange: () => store.emit('remote:authorization'),
-    onListen: (s) => log(`Agenteeq: přístup z telefonu je zapnutý na ${[s.enabled && s.url, s.tailscale.enabled && s.tailscale.url].filter(Boolean).join(' a ')}`),
+    onListen: (s) => log(`Agenteeq: přístup z telefonu je zapnutý na ${s.url}`),
   });
   // Upozornění na telefon: odběry patří spárovaným zařízením, odpárováním zaniknou.
   const push = createPush({ datastore, zarizeni: () => lan.idZarizeni() });
@@ -337,7 +327,13 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     createCloudBillingConnector(ctx),
     createClaudeDesktopUsageConnector(ctx),
     createClaudeDesktopCodeConnector({ ...ctx, claudeCloud: { klicenka: () => klicenkaClaude(), ...claudeCloud } }),
-    createChatGptAppConnector({ ...ctx, povoleno: () => Boolean(datastore.data.chatgptApp?.zapnuto) }),
+    createChatGptAppConnector({ ...ctx, povoleno: () => Boolean(datastore.data.chatgptApp?.zapnuto),
+      cteno: () => Boolean(datastore.data.chatgptApp?.cteno),
+      potvrdCteni: () => {
+        if (datastore.data.chatgptApp?.cteno) return;
+        datastore.data.chatgptApp = { ...datastore.data.chatgptApp, cteno: true };
+        datastore.saveSoon();
+      } }),
   ];
   // Pojistka proti přehlédnutému agentovi (src/bezici-agenti.js): běžící proces bez konverzace se
   // ukáže sám. Proměnná domova z jeho prostředí (CLAUDE_CONFIG_DIR, CODEX_HOME) přidá konektoru kořen,
@@ -1011,7 +1007,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     aplikace: () => ({ chatgpt: connectors['chatgpt-app']?.stavOkna?.() }),
     zapniAplikaci: async (id) => {
       if (id !== 'chatgpt') return;
-      datastore.data.chatgptApp = { zapnuto: true };
+      datastore.data.chatgptApp = { ...datastore.data.chatgptApp, zapnuto: true };
       datastore.save();
       await connectors['chatgpt-app']?.scan();
     },
@@ -1500,21 +1496,6 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     return { ok: true, label: plan.label, ...(r.dry ? { dry: true } : {}) };
   }
 
-  // Vzdálený přístup mimo domácí síť: Agenteeq nic neotvírá sám, jen zjistí, jestli má uživatel
-  // nainstalovaný tunel (Tailscale / Cloudflare / ngrok) a poradí, co s tím. Zjišťuje se na
-  // vyžádání a po startu, ne v každém cyklu – jsou to volání externích binárek.
-  async function refreshTunnels() {
-    const port = lanPort();
-    const list = await tunnelDetector({ port });
-    tunely = {
-      at: Date.now(),
-      list: list.map((t) => ({ ...t, remoteUrl: t.running ? remoteUrl(t, port) : '' })),
-      advice: remoteAdvice(list),
-    };
-    return tunely;
-  }
-  const tunnelsPayload = () => tunely;
-
   /* ---------- Přístup z telefonu ---------- */
   // Zapnutí přidá druhý listener na místní síť; vypnutí ho zavře a odpáruje všechna zařízení,
   // aby po vypnutí nezůstal nikde platný token. Požadavek na zapnutí smí přijít jen z tohoto Macu
@@ -1527,14 +1508,9 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   let dokonceniStartu = Promise.resolve();
   let prvniStav = () => {};
   function restoreRemoteAccess() {
-    if (stoppingRemote || !lanHandler || (!datastore.data.settings.lanAccess && !datastore.data.settings.tailscaleAccess)) return Promise.resolve();
+    if (stoppingRemote || !lanHandler || !datastore.data.settings.lanAccess) return Promise.resolve();
     if (restoringRemote) return restoringRemote;
     restoringRemote = (async () => {
-      if (datastore.data.settings.tailscaleAccess) {
-        try { await refreshTunnels(); }
-        catch { tunely = { at: Date.now(), list: [], advice: null }; }
-      }
-      if (stoppingRemote) return;
       store.emit('remote:authorization');
       await lan.start(lanHandler, lanPort());
     })().finally(() => { restoringRemote = null; });
@@ -1544,57 +1520,23 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
   async function setLanAccess(enabled) {
     if (enabled && !lanHandler) return { status: 503, error: ui('Server ještě není připravený, zkus to za chvíli.') };
     if (enabled && !lan.status().addresses.length) return { status: 422, error: ui('{0} není v žádné místní síti – připoj se na Wi-Fi.', POCITAC.Tento) };
-    return applyAccess('lanAccess', enabled, ui('Přístup z telefonu se nepodařilo otevřít.'));
-  }
-
-  // Přístup z vlastní privátní sítě Tailscale. Chová se stejně jako přístup z domácí sítě –
-  // jen se naslouchá na adrese 100.x místo 192.168.x a adresa nikde veřejně neexistuje.
-  // Párování kódem a token platí i tady: bez spárovaného zařízení se nepřečte nic.
-  async function setTailscaleAccess(enabled) {
-    if (enabled && !lanHandler) return { status: 503, error: ui('Server ještě není připravený, zkus to za chvíli.') };
-    if (enabled) {
-      // Adresa z rozsahu 100.64.0.0/10 sama o sobě Tailscale nedokazuje: je to rozsah pro
-      // CGNAT (RFC 6598) a od některých operátorů ji Mac dostane i bez něj. Zeptáme se proto
-      // přímo Tailscale, jestli běží – jinak bychom otevřeli naslouchání do sítě operátora
-      // a v rozhraní tvrdili, že je to „adresa v síti Tailscale“.
-      const stav = (await refreshTunnels()).list.find((t) => t.id === 'tailscale');
-      if (!stav?.running) {
-        return {
-          status: 422,
-          error: stav?.installed === null
-            ? ui('Stav Tailscale se nepodařilo zjistit.')
-            : stav?.installed
-            ? ui('Tailscale je nainstalovaný, ale nejsi přihlášený. Spusť „tailscale up“ a zkus to znovu.')
-            : ui('Tailscale na {0} neběží. Nainstaluj ho, přihlas se („tailscale up“) a zkus to znovu.', POCITAC.tomto),
-        };
-      }
-      if (!lan.status().tailscale.available) return { status: 422, error: ui('Tailscale běží, ale {0} zatím nemá adresu v tailnetu. Zkus to za chvíli.', POCITAC.tento) };
+    datastore.data.settings.lanAccess = Boolean(enabled);
+    if (!enabled) {
+      datastore.data.lanDevices = [];
+      store.emit('remote:authorization');
     }
-    return applyAccess('tailscaleAccess', enabled, ui('Přístup přes Tailscale se nepodařilo otevřít.'));
-  }
-
-  // Společné přepnutí obou cest. Odpárování zařízení nastává, teprve když se zavírá poslední
-  // otevřená cesta – jinak by vypnutí Tailscale odhlásilo i telefon spárovaný v domácí síti.
-  async function applyAccess(key, enabled, selhani) {
-    const druhy = key === 'lanAccess' ? 'tailscaleAccess' : 'lanAccess';
-    datastore.data.settings[key] = Boolean(enabled);
-    if (!enabled && !datastore.data.settings[druhy]) datastore.data.lanDevices = [];
-    if (!enabled) store.emit('remote:authorization');
     await datastore.flush();
-    if (datastore.data.settings.lanAccess || datastore.data.settings.tailscaleAccess) await lan.start(lanHandler, lanPort());
+    if (enabled) await lan.start(lanHandler, lanPort());
     else await lan.stop();
     store.emit('settings', datastore.data.settings);
     const s = lan.status();
-    const bezi = key === 'lanAccess' ? s.listening : s.tailscale.listening;
-    if (enabled && !bezi) {
-      datastore.data.settings[key] = false;
+    if (enabled && !s.listening) {
+      datastore.data.settings.lanAccess = false;
       await datastore.flush();
-      if (!datastore.data.settings[druhy]) await lan.stop();
-      else await lan.start(lanHandler, lanPort());
-      const chyba = key === 'lanAccess' ? s.error : s.tailscale.error;
-      return { status: 502, error: chyba || selhani };
+      await lan.stop();
+      return { status: 502, error: s.error || ui('Přístup z telefonu se nepodařilo otevřít.') };
     }
-    return { lan: lan.status() };
+    return { lan: s };
   }
 
   // Předání zadání do webové služby, která ho neumí převzít z adresy (Gemini, Qwen) nebo je na
@@ -1778,7 +1720,6 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
       detekce: detekce.payload(),
       rozhodnuti: local ? rozhodnuti.seznam() : [],
       lan: local ? lan.status() : { ...lan.status(), pin: null, devices: [] },
-      tunnels: local ? tunnelsPayload() : { at: 0, list: [], advice: null },
     };
   }
 
@@ -1867,7 +1808,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     }, 30000);
     // Historie Statistik: den se mění pomalu, souhrn za posledních 28 dní stačí přepočítat jednou za pár minut.
     every(() => historie.aktualizuj(store.list()), 5 * 60e3);
-    // Restore after Wi-Fi changes, sleep or Tailscale starting after Agenteeq.
+    // Restore after Wi-Fi changes, or sleep.
     every(() => restoreRemoteAccess(), 30000);
     if (datastore.data.customAgents.length) probeCustomAgents().catch(() => {});
     every(() => (datastore.data.customAgents.length ? probeCustomAgents() : null), 30000);
@@ -1941,7 +1882,7 @@ export async function createApp(config = loadConfig(), { licensePublicKey, distD
     // Dotaz rozhraní přepočítá dny v okně z živých konverzací, aby dnešek nebyl o minuty pozadu.
     historie: () => { historie.aktualizuj(store.list()); return historie.snapshot(); },
     planUsageHistory: (opts) => connectors['claude-desktop-usage']?.series(opts) ?? null,
-    lan, push, pomocnik, odpovedet, muzeOdpovedet, sledujDetail, setLanAccess, setTailscaleAccess, bindLan, restoreRemoteAccess, focusRuntime, refreshTunnels, tunnelsPayload,
+    lan, push, pomocnik, odpovedet, muzeOdpovedet, sledujDetail, setLanAccess, bindLan, restoreRemoteAccess, focusRuntime,
     runtimeFocusable: (id) => Boolean(RUNTIME_APPS[id]),
     customAgentsPayload, addCustomAgent, removeCustomAgent, probeCustomAgents, customAgentTypes: () => Object.entries(AGENT_TYPES).map(([id, t]) => ({ id, label: t.label })),
   };

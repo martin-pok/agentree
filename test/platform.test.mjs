@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { appSupportDir, openCommand, tailscalePaths, prikazVeSlozce, JE_MAC, JE_WINDOWS } from '../src/platform.js';
+import { appSupportDir, openCommand, prikazVeSlozce, JE_MAC, JE_WINDOWS } from '../src/platform.js';
 import { originOf } from '../src/skills.js';
 import { RUNTIMES } from '../src/connectors/processes.js';
 import { detectLocalAgents } from '../src/connectors/local-agents.js';
@@ -70,13 +70,6 @@ test('příkaz pro pokračování ve složce: POSIX shell, na Windows tvar pro P
   assert.equal(prikazVeSlozce('', 'claude', ['--resume', 'abc'], 'macos'), null);
 });
 
-test('tailscalePaths vrací jen absolutní cesty pro tento systém', () => {
-  const cesty = tailscalePaths();
-  assert.ok(cesty.length > 0);
-  for (const c of cesty) assert.ok(path.isAbsolute(c), `${c} musí být absolutní`);
-  if (JE_WINDOWS) assert.ok(cesty.every((c) => c.endsWith('.exe')), 'na Windows jsou to .exe');
-});
-
 test('původ dovednosti se pozná i z cesty psané zpětným lomítkem', () => {
   const pripady = [
     ['/Users/x/.claude/plugins/cache/claude-plugins-official/a', 'anthropic'],
@@ -91,7 +84,7 @@ test('původ dovednosti se pozná i z cesty psané zpětným lomítkem', () => {
 });
 
 // Rozhraní dostává cesty tak, jak je napsal systém, na kterém běží server. Telefon
-// s Androidem se dívá na Mac, prohlížeč na Macu se přes Tailscale dívá na Windows.
+// s Androidem se dívá na Mac, prohlížeč na Macu se může dívat na Windows.
 // Proto nesmí nic v rozhraní předpokládat jeden konkrétní tvar cesty.
 test('rozhraní pozná absolutní cestu na Macu, Linuxu i Windows', () => {
   for (const ano of ['/Users/jana/web', '/home/jana/web', 'C:\\Users\\jana\\web', 'D:/projekt', '\\\\server\\sdileni']) {

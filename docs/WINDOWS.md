@@ -4,7 +4,7 @@ Tenhle dokument říká, co na Windows **doloženě** funguje, co ne, a co by st
 aplikace. Nic tu není odhad. Kde důkaz chybí, je to napsané slovem „neověřeno“.
 
 Zdroj důkazů: `.github/workflows/test.yml` – testy a `npm run smoke:server` běží na
-`ubuntu-latest`, `macos-latest` i `windows-latest` při každém pushi.
+`ubuntu-latest`, `windows-latest` i na macOS (úloha „aplikace pro Mac“) při každém pushi.
 
 ## Krátká odpověď
 
@@ -53,7 +53,7 @@ Konektory, které čtou z domovské složky, mají na Windows tutéž cestu – 
 | Náklady z Admin API | HTTPS, na systému nezávislé |
 
 Dál funguje celý zbytek jádra: model stavu, úložiště, statistiky, útrata, projekty, git
-worktrees, přístup z telefonu i Tailscale.
+worktrees, přístup z telefonu.
 
 **Neověřeno:** že Claude Code a Codex na Windows opravdu ukládají do `%USERPROFILE%\.claude`
 a `%USERPROFILE%\.codex`. Cesta se poskládá správně, ale jestli tam ty nástroje skutečně

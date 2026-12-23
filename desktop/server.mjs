@@ -2,7 +2,7 @@
 import { loadConfig, VERSION } from '../src/config.js';
 import { createApp } from '../src/app.js';
 import { createHttpServer } from '../src/http.js';
-import { pocetProListu, selectAgents } from '../public/js/agent-selection.js';
+import { pocetProListu, selectAgents, cilPozornosti } from '../public/js/agent-selection.js';
 import http from 'node:http';
 import { bindDesktop, alive } from './lifecycle.mjs';
 
@@ -46,19 +46,20 @@ try {
   server.removeListener('request', starting);
   createHttpServer(app, server);
   await app.start();
-  let lastAttentionCount = null;
+  let lastAttentionKey = null;
   let lastRunningKey = null;
   const badge = () => {
     const sessions = app.store.list();
     // Stejný výběr jako přehled: podřízený agent se nepočítá zvlášť, jeho stav nese rodič.
-    const attention = selectAgents(sessions).filter((s) => ['needs_input', 'limited', 'failed'].includes(s.status)).length;
+    const attention = selectAgents(sessions).filter((s) => ['needs_input', 'limited', 'failed'].includes(s.status));
+    const route = cilPozornosti(attention);
     const { pracuje: running, nejiste } = pocetProListu(sessions);
     // Nezjištěné procesy, cloud nebo konverzace: lišta nesmí ukázat sebejistou nulu.
     const { procesyNevim, cloudNevim, zdrojNevim } = app.coNevim();
     const unknown = Boolean(procesyNevim || cloudNevim || zdrojNevim);
-    if (attention !== lastAttentionCount) {
-      report({ type: 'badge', count: attention });
-      lastAttentionCount = attention;
+    if (`${attention.length}/${route}` !== lastAttentionKey) {
+      report({ type: 'badge', count: attention.length, route });
+      lastAttentionKey = `${attention.length}/${route}`;
     }
     // Menu bar tracks active work, separately from Dock alerts.
     if (`${running}/${nejiste}/${unknown}` !== lastRunningKey) {

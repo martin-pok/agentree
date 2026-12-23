@@ -7,7 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { watchTree, depthOf } from './watch.js';
-import { statSafe } from './util.js';
+import { statSafe, slozkaNejdePrecist } from './util.js';
 
 /**
  * `zmena(koren, soubor)` dostane změněný soubor, nebo `soubor = null`, když je potřeba projít
@@ -57,7 +57,7 @@ export function createKorenyPrepisu(vychozi, { zmena, max = MAX_KORENU, domov = 
       const out = [];
       for (const koren of koreny.keys()) {
         if (!(await statSafe(koren))?.isDirectory()) continue;
-        try { await readdir(koren); } catch (err) { if (err?.code === 'EACCES' || err?.code === 'EPERM') out.push(koren); }
+        if (await slozkaNejdePrecist(koren, readdir)) out.push(koren);
       }
       return out;
     },

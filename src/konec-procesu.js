@@ -28,6 +28,9 @@ import { ui } from './texty.js';
 export const SLEDOVANE = {
   'claude-code': { runtime: 'claude-code', aplikace: ['Claude Code'] },
   codex: { runtime: 'codex', aplikace: ['Codex CLI', ui('Codex · na pozadí')] },
+  'gemini-cli': { runtime: 'gemini-cli', aplikace: ['Gemini CLI'] },
+  'qwen-code': { runtime: 'qwen-code', aplikace: ['Qwen Code'] },
+  'copilot-cli': { runtime: 'copilot-cli', aplikace: ['Copilot CLI'] },
 };
 
 // Kolik po sobě jdoucích výpisů musí potvrdit, že proces chybí.

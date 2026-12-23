@@ -42,7 +42,9 @@ repair_dpkg() {
 }
 
 for attempt in 1 2 3; do
-  if timeout -k 10s 5m "$playwright" install-deps "$@"; then
+  # The time limit itself must run as root. An unprivileged one cannot stop the apt that Playwright starts
+  # through sudo: apt kept the lock on a stalled mirror and the fallback mirror below was never reached.
+  if sudo -n timeout -k 10s 5m env "PATH=$PATH" "$playwright" install-deps "$@"; then
     break
   else
     status=$?

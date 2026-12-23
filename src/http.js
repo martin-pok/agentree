@@ -62,19 +62,8 @@ export function createHttpServer(app, existingServer = null) {
   const port = () => server.address()?.port ?? config.port;
   const allowedOrigins = () => {
     const list = [`http://127.0.0.1:${port()}`, `http://localhost:${port()}`];
-    // Se zapnutým přístupem z telefonu jsou legitimní i adresy tohoto Macu v místní síti
-    // a v jeho privátní síti Tailscale (včetně jména v MagicDNS).
-    //
-    // Varianta https bez portu je tu kvůli `tailscale serve`: ta stránku vydává na vlastním
-    // jméně po 443, takže prohlížeč pošle Origin `https://jmeno.tailnet.ts.net`. Pořád je to
-    // naše vlastní adresa – cizí web si Origin podvrhnout nemůže – a bez ní by se z telefonu
-    // po HTTPS nedalo ani spárovat.
-    if (app.lan) {
-      for (const adresa of app.lan.hosts()) {
-        list.push(`http://${adresa}:${port()}`);
-        list.push(`https://${adresa}`);
-      }
-    }
+    // Se zapnutým přístupem z telefonu jsou legitimní i adresy tohoto Macu v místní síti.
+    if (app.lan) for (const adresa of app.lan.hosts()) list.push(`http://${adresa}:${port()}`);
     return new Set(list);
   };
 
@@ -83,9 +72,9 @@ export function createHttpServer(app, existingServer = null) {
   const PROXY_HLAVICKY = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'tailscale-user-login', 'tailscale-user-name'];
   const hostHlavicka = (req) => String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
 
-  // Co je „požadavek z tohoto Macu“. Samotná adresa protistrany nestačí: `tailscale serve`
-  // (a každá jiná reverzní proxy běžící na tomhle Macu) se na server připojí z 127.0.0.1,
-  // ale požadavek za ní pochází z cizího zařízení v tailnetu. Kdyby si takový požadavek mohl
+  // Co je „požadavek z tohoto Macu“. Samotná adresa protistrany nestačí: reverzní proxy
+  // nebo tunel běžící na tomhle Macu (`tailscale serve`, cloudflared, ngrok) se na server připojí
+  // z 127.0.0.1, ale požadavek za nimi pochází z cizího zařízení. Kdyby si takový požadavek mohl
   // vzít výjimku pro desktopovou aplikaci, zmizelo by spuštěním jediného příkazu párování,
   // token i všechna omezení „tohle jde jen na Macu“ – a to je celá ochrana těchhle dat.
   // Proto musí platit obojí: spojení po smyčce A hlášení se na adresu smyčky, bez stop po proxy.
@@ -94,15 +83,6 @@ export function createHttpServer(app, existingServer = null) {
     const host = hostHlavicka(req);
     if (host !== '127.0.0.1' && host !== 'localhost') return false;
     return !PROXY_HLAVICKY.some((h) => req.headers[h] !== undefined);
-  }
-
-  // Jelo to po HTTPS? Server sám TLS nezakončuje, takže se to pozná jedině podle proxy před ním
-  // (`tailscale serve`), která to hlásí v `X-Forwarded-Proto`. Hlavičce se věří jen u spojení po
-  // smyčce, tedy od proxy běžící na tomhle Macu. Podvržení téhle hlavičky nic neotevírá – jen
-  // přidá cookie příznak Secure, kterým si útočník zavře vlastní spojení po http.
-  function jeHttps(req) {
-    if (!isLoopback(req.socket?.remoteAddress)) return false;
-    return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https';
   }
 
   // Klíč okna aplikace (config.localKey). Z okna přijde jednorázově v adrese (?k=…), server ho změní
@@ -133,10 +113,10 @@ export function createHttpServer(app, existingServer = null) {
   // Cokoli z místní sítě musí mít token spárovaného zařízení – jinak se k datům nedostane.
   function requireDevice(req, url) {
     if (!app.lan || zTohotoMacu(req)) return;
-    // Loopback proxies are the Tailscale Serve route, never the direct LAN listener.
-    // Turning off Tailscale must also disable a proxy still running outside Agenteeq.
-    if (isLoopback(req.socket?.remoteAddress) && !datastore.data.settings.tailscaleAccess) throw new HttpError(403, ui('Přístup přes Tailscale je vypnutý.'));
-    if (!datastore.data.settings.lanAccess && !datastore.data.settings.tailscaleAccess) throw new HttpError(403, ui('Přístup z telefonu je vypnutý.'));
+    // Telefon se připojuje přímo na adresu v domácí síti. Cizí požadavek po smyčce tedy přeposlala
+    // proxy nebo tunel a ty nemají přístup nikdy, ani se spárovaným zařízením.
+    if (isLoopback(req.socket?.remoteAddress)) throw new HttpError(403, ui('Přes proxy ani tunel Agenteeq nic nevydá. Telefon se připojuje jen z domácí sítě.'));
+    if (!datastore.data.settings.lanAccess) throw new HttpError(403, ui('Přístup z telefonu je vypnutý.'));
     // Statické soubory (HTML, CSS, JS, ikony) se vydají i nespárovanému telefonu – jinak by neměl
     // z čeho zobrazit párovací obrazovku. Je to týž veřejný kód jako v repozitáři, žádná data.
     const verejne = !url.pathname.startsWith('/api/') && (req.method === 'GET' || req.method === 'HEAD');
@@ -419,18 +399,10 @@ export function createHttpServer(app, existingServer = null) {
     }],
 
     /* ---------- Přístup z telefonu ---------- */
-    ['POST', /^\/api\/remote\/detect$/, async (req) => {
-      if (!zTohotoMacu(req)) throw new HttpError(403, ui('Zjišťovat tunely lze jen {0}.', POCITAC.naHostiteli));
-      return { tunnels: await app.refreshTunnels() };
-    }],
     ['GET', /^\/api\/lan$/, (req) => {
       // Kód se ukazuje jen na tomto Macu; z telefonu by jinak stačil jeden dotaz k spárování dalších.
       const s = app.lan.status();
       return zTohotoMacu(req) ? s : { ...s, pin: null, devices: [] };
-    }],
-    ['POST', /^\/api\/tailscale\/(enable|disable)$/, async (req, m) => {
-      if (!zTohotoMacu(req)) throw new HttpError(403, ui('Zapnout přístup lze jen {0}.', POCITAC.naHostiteli));
-      return unwrap(await app.setTailscaleAccess(m[1] === 'enable'));
     }],
     ['POST', /^\/api\/lan\/(enable|disable)$/, async (req, m) => {
       if (!zTohotoMacu(req)) throw new HttpError(403, ui('Zapnout přístup lze jen {0}.', POCITAC.naHostiteli));
@@ -441,13 +413,12 @@ export function createHttpServer(app, existingServer = null) {
     // Odkaz nese klíč v adrese, server ho při prvním otevření vymění za cookie a z adresy zmizí.
     ['POST', /^\/api\/local\/browser-link$/, (req) => {
       if (!zTohotoMacu(req)) throw new HttpError(403, ui('Odkaz do prohlížeče lze vytvořit jen na {0}.', POCITAC.tomto));
-      // Vrací se jen cesta. Adresu složí okno, které zná tu svou – server běží i na jiném portu
-      // a za `tailscale serve`, takže pevně zapsané 127.0.0.1:4620 by v takovém případě lhalo.
+      // Vrací se jen cesta. Adresu složí okno, které zná tu svou – server může běžet i na jiném portu.
       return { path: config.localKey ? `/?k=${config.localKey}` : '/' };
     }],
     ['POST', /^\/api\/lan\/pin$/, (req) => {
       if (!zTohotoMacu(req)) throw new HttpError(403, ui('Kód lze vytvořit jen {0}.', POCITAC.naHostiteli));
-      if (!datastore.data.settings.lanAccess && !datastore.data.settings.tailscaleAccess) throw new HttpError(409, ui('Nejdřív zapni přístup z telefonu.'));
+      if (!datastore.data.settings.lanAccess) throw new HttpError(409, ui('Nejdřív zapni přístup z telefonu.'));
       return { pin: app.lan.newPin() };
     }],
     ['POST', /^\/api\/lan\/pair$/, async (req) => {
@@ -455,7 +426,6 @@ export function createHttpServer(app, existingServer = null) {
       const r = unwrap(await app.lan.pair(body?.pin, body?.label));
       // Token jde do cookie: nedostane se do historie prohlížeče ani k JavaScriptu na stránce,
       // a EventSource ho posílá sám, takže realtime stream funguje bez dalšího zařizování.
-      const secure = jeHttps(req) ? ' Secure;' : '';
       // SameSite=Lax, ne Strict: telefon typicky otevře adresu z poznámek, QR kódu nebo dlaždice
       // na domovské obrazovce – to je přechod z jiného webu a Strict by u něj cookie neposlal,
       // takže by spárovaný telefon znovu žádal kód. Zápisy dál chrání hlavička X-Agenteeq
@@ -465,7 +435,7 @@ export function createHttpServer(app, existingServer = null) {
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store',
-          'Set-Cookie': `${COOKIE}=${r.token}; Path=/; Max-Age=${r.maxAgeSec}; HttpOnly; SameSite=Lax;${secure}`,
+          'Set-Cookie': `${COOKIE}=${r.token}; Path=/; Max-Age=${r.maxAgeSec}; HttpOnly; SameSite=Lax`,
         },
         body: JSON.stringify({ device: r.device }),
       };
@@ -613,7 +583,7 @@ export function createHttpServer(app, existingServer = null) {
     }, { token: true }],
     // Explicitní kliknutí v okně spárovaného rozšíření. Chrome nikdy nedostane
     // lokální klíč WKWebView ani přístup k přepisu: pouze požádá native shell,
-    // aby zobrazil existujícího viditelného agenta. Přes LAN/Tailscale zakázáno.
+    // aby zobrazil existujícího viditelného agenta. Přes LAN zakázáno.
     ['POST', /^\/api\/extension\/focus-agent$/, async (req) => {
       if (!zTohotoMacu(req)) throw new HttpError(403, ui('Agenta lze otevřít jen na místním počítači.'));
       if (!extensionOk(req)) throw new HttpError(401, EXTENSION_UNPAIRED);

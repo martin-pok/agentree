@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JsonlTail, statSafe, readJson, readdirSafe, toTs, textOf, isInjectedPrompt, clip, clipBlock, MIN, DAY } from '../util.js';
+import { JsonlTail, statSafe, slozkaNejdePrecist, readJson, readdirSafe, toTs, textOf, isInjectedPrompt, clip, clipBlock, MIN, DAY } from '../util.js';
 import { touch, pushEntry, resetTranscript, addTokens } from '../model.js';
 import { watchTree, createFileQueue } from '../watch.js';
 import { appSupportDir, JE_WINDOWS } from '../platform.js';
-import { noDataState } from './install-state.js';
+import { noDataState, nectenoState } from './install-state.js';
 import { ui } from '../texty.js';
 
 // Totéž co u Cursoru: mění se jen základ složky, struktura pod ním ne.
@@ -58,7 +58,7 @@ export function slozZaznamVsCode(text) {
 // ResponseModelState ve VS Code (chatService.ts). Starší soubory stav nemají, tam rozhoduje `result`.
 const VSCODE_STAV = { bezi: 0, hotovo: 1, zruseno: 2, selhalo: 3, ceka: 4 };
 
-export function applyVsCodeChat(s, j, mtimeMs, now = Date.now()) {
+export function applyVsCodeChat(s, j, mtimeMs) {
   resetTranscript(s);
   s.turns = 0;
   s.startedAt = 0;
@@ -101,7 +101,8 @@ export function applyVsCodeChat(s, j, mtimeMs, now = Date.now()) {
   touch(s, toTs(j.lastMessageDate));
   if (typeof j.customTitle === 'string' && j.customTitle) s.title = j.customTitle;
   s.staleMs = 2 * MIN;
-  s.running = requests.length > 0 && !lastComplete && now - mtimeMs < 2 * MIN;
+  // Nedokončené zadání není „Hotovo“, ani když je záznam starší: stáří posuzuje deriveStatus (staleMs).
+  s.running = requests.length > 0 && !lastComplete;
   s.runningAt = mtimeMs;
   // Stav konverzace určuje poslední zadání; dřívější chyba, po které práce pokračovala, už neplatí.
   s.pending = null;
@@ -137,6 +138,7 @@ export function createVsCodeCopilotConnector(ctx) {
   const watchers = [];
   let lastEventAt = 0;
   let exists = false;
+  let necitelne = [];
   const queue = createFileQueue(sync, 200);
 
   async function sync(file) {
@@ -163,6 +165,7 @@ export function createVsCodeCopilotConnector(ctx) {
 
   async function scan() {
     exists = false;
+    const nejde = [];
     for (const ed of editions) {
       const user = path.join(base, ed, 'User');
       if (!(await statSafe(user))) continue;
@@ -174,7 +177,9 @@ export function createVsCodeCopilotConnector(ctx) {
       }
       const empty = path.join(user, 'globalStorage', 'emptyWindowChatSessions');
       for (const f of await readdirSafe(empty)) if (f.isFile()) await queue.run(path.join(empty, f.name));
+      for (const d of [path.join(user, 'workspaceStorage'), empty]) if (await slozkaNejdePrecist(d)) nejde.push(d);
     }
+    necitelne = nejde;
   }
 
   return {
@@ -204,7 +209,7 @@ export function createVsCodeCopilotConnector(ctx) {
       return {
         ...(count
           ? { state: 'connected', detail: ui('Sleduji {0} chatů Copilotu.', count) }
-          : noDataState({ installed: ctx.installed?.app(['Visual Studio Code', 'Visual Studio Code - Insiders', 'VSCodium']) ?? null, trace: exists, name: 'VS Code', traceLabel: ui('složka s daty editoru'), whatMissing: ui('nemá uložené chaty Copilotu') })),
+          : necitelne.length ? nectenoState(necitelne) : noDataState({ installed: ctx.installed?.app(['Visual Studio Code', 'Visual Studio Code - Insiders', 'VSCodium']) ?? null, trace: exists, name: 'VS Code', traceLabel: ui('složka s daty editoru'), whatMissing: ui('nemá uložené chaty Copilotu') })),
         count,
         watching: watchers.some((w) => w.active),
         lastEventAt,
@@ -239,6 +244,7 @@ export function applyCopilotEvent(s, o) {
     s.activity = '';
     s.pending = null;
     s.copilotNastroje = false;
+    s.copilotBezi = null;
   };
   touch(s, ts);
   if (/^session\.(start|resume)$/.test(type)) {
@@ -261,6 +267,7 @@ export function applyCopilotEvent(s, o) {
       pracuje();
       s.pending = null;
       s.copilotNastroje = false;
+      s.copilotBezi = null;
       s.turnStartedAt = ts;
       s.turnSteps = 0;
       s.activity = ui('Přemýšlí…');
@@ -288,6 +295,7 @@ export function applyCopilotEvent(s, o) {
     s.turnSteps++;
     s.activity = clip(`${tool}${detail ? `: ${detail}` : ''}`, 160);
     pracuje();
+    (s.copilotBezi ||= new Set()).add(d.toolCallId || tool);
     // Otázka na uživatele se na disk zapíše jen jako nástroj ask_user (user_input.requested je dočasná).
     if (tool === 'ask_user') {
       const otazka = typeof d.arguments?.question === 'string' ? clip(d.arguments.question, 200) : '';
@@ -296,6 +304,7 @@ export function applyCopilotEvent(s, o) {
     return;
   }
   if (/tool\.execution_complete/.test(type)) {
+    s.copilotBezi?.delete(d.toolCallId || clip(d.toolName || d.name || ui('Nástroj'), 60));
     if (s.pending?.toolUseId && s.pending.toolUseId === d.toolCallId) s.pending = null;
     if (s.running) { s.runningAt = ts; s.activity = ui('Přemýšlí…'); }
     return;
@@ -359,6 +368,7 @@ export function createCopilotCliConnector(ctx) {
   const tails = new Map();
   let watcher = null;
   let exists = false;
+  let necitelne = [];
   let lastEventAt = 0;
   const queue = createFileQueue(sync, 80);
 
@@ -375,10 +385,11 @@ export function createCopilotCliConnector(ctx) {
     const rel = path.relative(path.join(root, 'session-state'), file).split(path.sep);
     const localId = rel.length > 1 ? rel[0] : path.basename(file, '.jsonl');
     const s = store.ensure({ connector: 'copilot-cli', localId, provider: 'github', app: 'Copilot CLI' });
-    s.staleMs = 3 * MIN;
     s.resume = `copilot --resume ${localId}`;
     const lines = await tail.read(stat.size);
     for (const o of lines) applyCopilotEvent(s, o);
+    // Spuštěný nástroj nic nezapisuje, dokud neskončí (sestavení, testy) – stejná mez jako u Codexu.
+    s.staleMs = s.copilotBezi?.size ? 15 * MIN : 3 * MIN;
     if (lines.length) lastEventAt = Date.now();
     tail.size = stat.size;
     tail.mtimeMs = stat.mtimeMs;
@@ -388,6 +399,7 @@ export function createCopilotCliConnector(ctx) {
   async function scan() {
     exists = Boolean(await statSafe(root));
     const dir = path.join(root, 'session-state');
+    necitelne = await slozkaNejdePrecist(dir) ? [dir] : [];
     for (const e of await readdirSafe(dir)) {
       const full = path.join(dir, e.name);
       if (e.isFile()) await queue.run(full);
@@ -418,7 +430,7 @@ export function createCopilotCliConnector(ctx) {
       return {
         ...(count
           ? { state: 'connected', detail: ui('Sleduji {0} konverzací.', count) }
-          : noDataState({ installed: ctx.installed?.bin('copilot') ?? null, trace: exists, name: 'Copilot CLI', traceLabel: ui('složka ~/.copilot'), whatMissing: ui('nemá uložené konverzace') })),
+          : necitelne.length ? nectenoState(necitelne) : noDataState({ installed: ctx.installed?.bin('copilot') ?? null, trace: exists, name: 'Copilot CLI', traceLabel: ui('složka ~/.copilot'), whatMissing: ui('nemá uložené konverzace') })),
         count,
         watching: Boolean(watcher?.active),
         lastEventAt,

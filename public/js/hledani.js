@@ -67,9 +67,7 @@ const KARTY = () => [
   ['cloud', tr('Náklady za API'), tr('Náklady za API'), 'api admin klic naklady anthropic openai admin key costs'],
   ['system', NASTAVENI, tr('Spouštění po přihlášení'), 'spousteni start autostart prihlaseni pozadi dock login items background'],
   ['updates', NASTAVENI, tr('Aktualizace'), 'aktualizace verze nova update version upgrade'],
-  ['phone', tr('Telefon a vzdálený přístup'), tr('Otevřít na telefonu'), 'telefon mobil iphone android qr phone mobile'],
-  ['tailscale', tr('Telefon a vzdálený přístup'), tr('Přístup přes Tailscale'), 'tailscale vpn sit tailnet network'],
-  ['remote', tr('Telefon a vzdálený přístup'), tr('Mimo domov'), 'tunel vzdaleny pristup cloudflare ngrok remote tunnel'],
+  ['phone', tr('Telefon'), tr('Otevřít na telefonu'), 'telefon mobil iphone android qr phone mobile'],
   ['share', NASTAVENI, tr('Instalace pro další lidi'), 'sdilet instalace kolegove share install'],
   ['privacy', NASTAVENI, tr('Soukromí a bezpečnost'), 'soukromi bezpecnost data gdpr privacy security'],
   ['help', NASTAVENI, tr('Nápověda a zkratky'), 'napoveda zkratky klavesy pomoc help shortcuts keyboard'],
@@ -85,7 +83,6 @@ const PREPINACE = () => [
   ['notifications', 'detekce', tr('Nově zachycený agent'), 'detekce novy nastroj detection'],
   ['notifications', 'done', tr('Dokončený úkol'), 'hotovo dokonceno done finished'],
   ['notifications', 'quietHours', tr('Noční ticho'), 'ticho noc nerusit spanek quiet hours do not disturb'],
-  ['notifications', 'push-telefon', tr('Upozornění na tento telefon'), 'telefon mobil iphone android push notifikace phone mobile'],
   ['appearance', 'appearanceSystem', tr('Střídat podle systému'), 'automaticky system tmavy svetly auto dark mode'],
   ['assistant', 'pomocnikZobrazit', tr('Pomocník'), 'pomocnik asistent chat robot tlacitko skryt schovat assistant helper'],
 ];
