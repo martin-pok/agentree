@@ -452,6 +452,9 @@ class Aplikace {
   int odznak_ = 0;
   HICON ikonaOdznaku_ = nullptr;
   std::wstring cestaOznameni_;     // kam skočit po kliknutí na oznámení
+  std::wstring cestaPozornosti_;   // agent, který na uživatele čeká (prázdné = nikdo)
+  std::wstring cekajiciCesta_;     // klik během načítání: otevře se, jakmile je aplikace v okně
+  bool aplikaceVOkne_ = false;     // v okně je rozhraní Agenteeq, ne načítací scéna
   // Načítací scéna z balíčku (app\public\nacitani.html) jako file:// adresa; prázdná, když
   // soubor chybí – pak plášť ukáže vlastní prostou stránku. Text a tlačítko scény drží
   // stavText_/stavZnovu_ a do stránky se posílají, kdykoli je načtená.
@@ -565,7 +568,11 @@ LRESULT Aplikace::Zprava(HWND okno, UINT zprava, WPARAM w, LPARAM l) {
 
     case ZPRAVA_OZNAMENI:
       // Klik na ikonu i na samotné oznámení vede na stejné místo jako na macOS.
-      if (LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == NIN_SELECT) { UkazOkno(); return 0; }
+      if (LOWORD(l) == WM_LBUTTONUP || LOWORD(l) == NIN_SELECT) {
+        UkazOkno();
+        if (!cestaPozornosti_.empty()) Naviguj(cestaPozornosti_);
+        return 0;
+      }
       if (LOWORD(l) == NIN_BALLOONUSERCLICK) {
         UkazOkno();
         if (!cestaOznameni_.empty()) Naviguj(cestaOznameni_);
@@ -643,7 +650,9 @@ void Aplikace::UkazOkno() {
 }
 
 void Aplikace::Naviguj(const std::wstring& hash) {
-  if (!web_ || hash.rfind(L"#/", 0) != 0) return;
+  if (hash.rfind(L"#/", 0) != 0 || hash.size() > 600) return;
+  // Načítací scéna by adresu zahodila i s klikem uživatele.
+  if (!web_ || !aplikaceVOkne_) { cekajiciCesta_ = hash; return; }
   std::wstring skript = L"location.hash='" + escapujProJs(hash) + L"';";
   web_->ExecuteScript(skript.c_str(), nullptr);
 }
@@ -653,6 +662,7 @@ void Aplikace::Naviguj(const std::wstring& hash) {
 // do ní pošle NavigationCompleted. Bez souboru zůstává prostá stránka pláště.
 void Aplikace::UkazStranku(const std::wstring& zprava, bool sTlacitkem) {
   if (!web_) return;
+  aplikaceVOkne_ = false;
   stavText_ = zprava;
   stavZnovu_ = sTlacitkem;
   if (nacitani_.empty()) {
@@ -831,6 +841,7 @@ void Aplikace::SpustServer() {
   generace_++;
   chyba_.clear();
   adresa_.clear();
+  aplikaceVOkne_ = false;
   port_ = 0;
   zbytek_.clear();
   UkazStranku(pokusy_ == 0 ? L"Připravujeme tvůj pracovní prostor…" : L"Obnovujeme spojení s tvými agenty…", false);
@@ -987,6 +998,16 @@ void Aplikace::ZpracujRadek(const std::wstring& radek) {
 
 void Aplikace::ZpracujUdalost(const json::Hodnota& zprava) {
   const std::wstring druh = zprava.textPod(L"type");
+  if (druh == L"focus-agent") {
+    // Klik na agenta v rozšíření. Jen detail agenta, nic jiného se touhle zprávou otevřít nedá.
+    const std::wstring predpona = L"#/agent/";
+    const std::wstring cesta = zprava.textPod(L"route");
+    if (cesta.rfind(predpona, 0) == 0 && cesta.size() > predpona.size() && cesta.find(L'/', predpona.size()) == std::wstring::npos) {
+      UkazOkno();
+      Naviguj(cesta);
+    }
+    return;
+  }
   if (druh == L"open-app") {
     if (zprava.textPod(L"route") == L"#/prehled") {
       UkazOkno();
@@ -995,6 +1016,7 @@ void Aplikace::ZpracujUdalost(const json::Hodnota& zprava) {
     return;
   }
   if (druh == L"badge") {
+    cestaPozornosti_ = zprava.textPod(L"route");
     ZmenOdznak(zprava.cisloPod(L"count"));
     return;
   }
@@ -1129,6 +1151,14 @@ void Aplikace::PoVytvoreniWebView() {
           [this](ICoreWebView2* odesilatel, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
             CoRetezec zdroj;
             if (SUCCEEDED(odesilatel->get_Source(&zdroj)) && zdroj && jeNacitaciScena(zdroj.get())) PosliStavNacitani();
+            if (zdroj && !adresa_.empty() && std::wstring(zdroj.get()).rfind(adresa_, 0) == 0) {
+              aplikaceVOkne_ = true;
+              if (!cekajiciCesta_.empty()) {
+                const std::wstring cesta = cekajiciCesta_;
+                cekajiciCesta_.clear();
+                Naviguj(cesta);
+              }
+            }
             return S_OK;
           })
           .Get(),
@@ -1159,6 +1189,7 @@ void Aplikace::PoVytvoreniWebView() {
   web_->add_ProcessFailed(
       Callback<ICoreWebView2ProcessFailedEventHandler>(
           [this](ICoreWebView2*, ICoreWebView2ProcessFailedEventArgs*) -> HRESULT {
+            aplikaceVOkne_ = false;
             if (!adresa_.empty() && !koncime_) web_->Navigate(adresa_.c_str());
             return S_OK;
           })

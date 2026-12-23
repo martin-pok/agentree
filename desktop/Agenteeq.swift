@@ -211,8 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.image = AppDelegate.robotIkonaListy()
         statusItem.button?.title = " —" // unknown until first confirmed local snapshot
-        statusItem.button?.toolTip = localized("Agenteeq – zobrazit přehled", "Agenteeq – show overview")
-        statusItem.button?.target = self; statusItem.button?.action = #selector(showWindow)
+        statusItem.button?.toolTip = localized("Agenteeq – zobrazit okno", "Agenteeq – show window")
+        statusItem.button?.target = self; statusItem.button?.action = #selector(statusItemClicked)
     }
 
     // Exact proportions of the Dock master (78:53 head, 8:16 capsule eyes).
@@ -309,6 +309,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         })
     }
 
+    // An agent waiting for the user is one click away; with nobody waiting the window stays where it was.
+    @objc func statusItemClicked() { showWindow(); if !attentionRoute.isEmpty { openRoute(attentionRoute) } }
     @objc func showWindow() { window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     @objc func settings() { showWindow(); web?.evaluateJavaScript("location.hash='#/nastaveni'") }
     @objc func welcome() { showWindow(); web?.evaluateJavaScript("window.dispatchEvent(new Event('agenteeq-welcome'))") }
@@ -695,8 +697,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // browser navigation. If WKWebView is loading, retain the last requested
     // route instead of silently dropping a user click during app startup.
     var pendingAgentRoute: String?
+    var attentionRoute = ""
+    func openRoute(_ route: String) {
+        guard route.hasPrefix("#/"), route.utf8.count <= 600, !quitting, !installing else { return }
+        pendingAgentRoute = route
+        applyPendingAgentRoute()
+    }
     func applyPendingAgentRoute() {
-        guard let route = pendingAgentRoute, !web.isLoading,
+        guard let route = pendingAgentRoute, web != nil, web.url != nil, !web.isLoading,
               let data = try? JSONSerialization.data(withJSONObject: [route]),
               let json = String(data: data, encoding: .utf8) else { return }
         pendingAgentRoute = nil
@@ -707,6 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let type = data["type"] as? String else { return }
         if type == "badge", let count = data["count"] as? Int {
             NSApp.dockTile.badgeLabel = count > 0 ? String(min(count, 999)) : nil
+            attentionRoute = data["route"] as? String ?? ""
             // Dock badge shows items needing attention; menu bar count is separate.
         }
         if type == "running-agents", let count = data["count"] as? Int {
@@ -761,7 +770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         DispatchQueue.main.async {
             self.showWindow()
-            if let route = response.notification.request.content.userInfo["route"] as? String, route.hasPrefix("#/"), let data = try? JSONSerialization.data(withJSONObject: [route]), let json = String(data: data, encoding: .utf8) { self.web.evaluateJavaScript("location.hash=\(json)[0]") }
+            if let route = response.notification.request.content.userInfo["route"] as? String { self.openRoute(route) }
         }
         completionHandler()
     }

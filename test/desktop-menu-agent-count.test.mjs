@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { pocetProListu } from '../public/js/agent-selection.js';
+import { pocetProListu, cilPozornosti } from '../public/js/agent-selection.js';
 
 test('native menu count is separate from attention badge and updates with sessions', async () => {
   const server = await fs.readFile(new URL('../desktop/server.mjs', import.meta.url), 'utf8');
@@ -40,4 +40,30 @@ test('menu bar count: same selection as overview, stale agents are uncertain, no
     s('cekajici', 'needs_input'),
   ]), { pracuje: 2, nejiste: 1 });
   assert.deepEqual(pocetProListu([s('vzdaleny', 'waiting', { stale: true })]), { pracuje: 0, nejiste: 1 });
+});
+
+// Klik na ikonu v liště dřív jen ukázal okno a agenta, který čeká, si uživatel musel najít sám.
+test('klik v liště vede na agenta, který čeká; na Macu i na Windows stejně', async () => {
+  assert.equal(cilPozornosti([]), '', 'nikdo nečeká: okno zůstane, kde bylo');
+  assert.equal(cilPozornosti([{ id: 'claude-code:a b' }]), '#/agent/claude-code%3Aa%20b');
+  assert.equal(cilPozornosti([{ id: 'a' }, { id: 'b' }]), '#/prehled');
+  const cti = (f) => fs.readFile(new URL(`../desktop/${f}`, import.meta.url), 'utf8');
+  const [server, swift, win] = await Promise.all([cti('server.mjs'), cti('Agenteeq.swift'), cti('windows/Agenteeq.cpp')]);
+  assert.match(server, /type: 'badge', count: attention\.length, route/);
+  assert.match(swift, /action = #selector\(statusItemClicked\)/);
+  assert.match(swift, /attentionRoute = data\["route"\]/);
+  assert.match(win, /cestaPozornosti_ = zprava\.textPod\(L"route"\)/);
+  assert.match(win, /NIN_SELECT\) \{\s*UkazOkno\(\);\s*if \(!cestaPozornosti_\.empty\(\)\) Naviguj\(cestaPozornosti_\)/);
+});
+
+// Klik na oznámení nebo na agenta v rozšíření během načítání okna se dřív ztratil: adresa se
+// zapsala do načítací scény. Plášť pro Windows zprávu `focus-agent` navíc vůbec neznal.
+test('klik během načítání okna se neztratí a rozšíření otevře agenta i na Windows', async () => {
+  const cti = (f) => fs.readFile(new URL(`../desktop/${f}`, import.meta.url), 'utf8');
+  const [swift, win] = await Promise.all([cti('Agenteeq.swift'), cti('windows/Agenteeq.cpp')]);
+  assert.match(swift.slice(swift.indexOf('didReceive response')), /self\.openRoute\(route\)/, 'oznámení jde přes frontu, ne rovnou do stránky');
+  assert.match(swift, /pendingAgentRoute, web != nil, web\.url != nil, !web\.isLoading/);
+  assert.match(win, /if \(!web_ \|\| !aplikaceVOkne_\) \{ cekajiciCesta_ = hash; return; \}/);
+  assert.match(win, /aplikaceVOkne_ = true;\s*if \(!cekajiciCesta_\.empty\(\)\)/);
+  assert.match(win, /druh == L"focus-agent"[\s\S]*?L"#\/agent\/"[\s\S]*?UkazOkno\(\);\s*Naviguj\(cesta\);/);
 });

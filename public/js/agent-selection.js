@@ -55,6 +55,11 @@ export function pocetProListu(sessions) {
   };
 }
 
+// Kam vede klik na ikonu v liště, když na uživatele někdo čeká: jediný agent rovnou do svého
+// detailu, víc agentů na Přehled, kde jsou všichni nahoře. Prázdné = nikdo nečeká, okno zůstane,
+// kde bylo. `cekajici` = agenti z odznaku (potřebuje tebe, limit, selhání).
+export const cilPozornosti = (cekajici) => (cekajici.length === 1 ? `#/agent/${encodeURIComponent(cekajici[0].id)}` : cekajici.length ? '#/prehled' : '');
+
 /**
  * Co se teď nepodařilo zjistit – jedno pravidlo pro Přehled, lištu macOS i rozšíření. Dokud něco
  * chybí, nikdo nesmí tvrdit „nikdo nepracuje“. `cloudNevim` a `zdrojNevim` = důvod z konektoru
